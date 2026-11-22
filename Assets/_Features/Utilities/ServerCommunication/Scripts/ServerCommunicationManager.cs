@@ -274,7 +274,8 @@ public class ServerCommunicationManager : Singleton<ServerCommunicationManager> 
         foreach (var field in formData) {
             form.AddField(field.Key, field.Value, System.Text.Encoding.UTF8);
         }
-        UnityWebRequest www = UnityWebRequest.Post(url, form);
+        // Disposed right away, otherwise the request's native buffers stay in the WASM heap until the GC finalizes it
+        using UnityWebRequest www = UnityWebRequest.Post(url, form);
         yield return www.SendWebRequest();
 
         HandleResponse(www, callback);
@@ -283,7 +284,7 @@ public class ServerCommunicationManager : Singleton<ServerCommunicationManager> 
     public IEnumerator GetRequest<T>(string url, System.Action<bool, T> callback, bool returnAsString = false) where T : class {
    //     MessageDisplayManager.Instance.DisplayMessage("GetRequest");
 
-        UnityWebRequest www = UnityWebRequest.Get(url);
+        using UnityWebRequest www = UnityWebRequest.Get(url);
         yield return www.SendWebRequest();
 
         if (www.result == UnityWebRequest.Result.Success) {
@@ -326,7 +327,7 @@ public class ServerCommunicationManager : Singleton<ServerCommunicationManager> 
             form.AddField(field.Key, field.Value, System.Text.Encoding.UTF8);
         }
 
-        UnityWebRequest www = UnityWebRequest.Post(url, form);
+        using UnityWebRequest www = UnityWebRequest.Post(url, form);
         www.method = UnityWebRequest.kHttpVerbDELETE;
         yield return www.SendWebRequest();
 
@@ -351,7 +352,7 @@ public class ServerCommunicationManager : Singleton<ServerCommunicationManager> 
         form.AddField("project_name", projectName, System.Text.Encoding.UTF8);
         form.AddField("asset_hash", assetHash, System.Text.Encoding.UTF8); // send assetHash so server knows which asset this file belongs to
 
-        UnityWebRequest www = UnityWebRequest.Post(url, form);
+        using UnityWebRequest www = UnityWebRequest.Post(url, form);
         yield return www.SendWebRequest();
 
         if (www.result != UnityWebRequest.Result.Success) {
@@ -366,7 +367,7 @@ public class ServerCommunicationManager : Singleton<ServerCommunicationManager> 
     IEnumerator DownloadFileRequest(string url, System.Action<byte[]> callback) {
   //      MessageDisplayManager.Instance.DisplayMessage("DownloadFileRequest");
 
-        UnityWebRequest www = UnityWebRequest.Get(url);
+        using UnityWebRequest www = UnityWebRequest.Get(url);
         yield return www.SendWebRequest();
 
         if (www.result == UnityWebRequest.Result.Success) {
@@ -378,7 +379,7 @@ public class ServerCommunicationManager : Singleton<ServerCommunicationManager> 
     }
 
     IEnumerator DownloadFileWithStatusRequest(string url, System.Action<byte[], long> callback) {
-        UnityWebRequest www = UnityWebRequest.Get(url);
+        using UnityWebRequest www = UnityWebRequest.Get(url);
         yield return www.SendWebRequest();
 
         callback(www.result == UnityWebRequest.Result.Success ? www.downloadHandler.data : null, www.responseCode);
@@ -399,7 +400,7 @@ public class ServerCommunicationManager : Singleton<ServerCommunicationManager> 
     }
 
     IEnumerator ListFilesRequest(string url, System.Action<List<string>> callback) {
-        UnityWebRequest www = UnityWebRequest.Get(url);
+        using UnityWebRequest www = UnityWebRequest.Get(url);
         yield return www.SendWebRequest();
 
         if (www.result == UnityWebRequest.Result.Success) {
