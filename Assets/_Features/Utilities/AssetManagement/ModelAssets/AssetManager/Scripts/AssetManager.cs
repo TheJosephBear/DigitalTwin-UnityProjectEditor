@@ -13,6 +13,13 @@ public class AssetManager : Singleton<AssetManager> {
     public GameObject AssetContainer; // Parent gameobject for uploaded models
     List<ModelAsset> _assets = new List<ModelAsset>();
 
+    // Models whose files are on the server ("project/hash"): downloaded ones, and ones uploaded since. Not sent again on save.
+    readonly HashSet<string> _modelsOnServer = new HashSet<string>();
+    // Models waiting for their upload, or being uploaded. Uploaded one file at a time, so only one file is in the heap.
+    readonly Queue<(string projectName, string fileHash)> _uploadQueue = new Queue<(string, string)>();
+    readonly HashSet<string> _queuedUploads = new HashSet<string>();
+    Coroutine _uploadCoroutine;
+
     public ModelAsset CreateNewAssetFromFile(FrostweepGames.Plugins.WebGLFileBrowser.File file) {
         // Duplication check
         string fileHash = GetFileHash(file.data);
@@ -149,6 +156,8 @@ public class AssetManager : Singleton<AssetManager> {
         print("Trying to destroy model with hash: " + modelAsset.FileHash);
         ModelAsset assetToRemove = FindModelAssetByFileHash(modelAsset.FileHash);
         _assets.Remove(assetToRemove);
+        // The server may drop the files of a model the project no longer uses, so a model added again is uploaded again
+        _modelsOnServer.Remove(UploadKey(ProjectManager.Instance.SelectedProject.ProjectName, modelAsset.FileHash));
         Destroy(assetToRemove.gameObject);
         Destroy(modelAsset.gameObject);
     }
@@ -158,6 +167,8 @@ public class AssetManager : Singleton<AssetManager> {
             Destroy(modelAsset.gameObject);
         }
         _assets.Clear();
+        // The upload queue is kept: saving on exit queues uploads right before the managers are cleared
+        _modelsOnServer.Clear();
     }
 
     #region Helper functions
@@ -192,20 +203,54 @@ public class AssetManager : Singleton<AssetManager> {
         return serializableAssets;
     }
 
+    /// <summary>
+    /// Queues the upload of the project's models that aren't on the server yet. Each model is uploaded once,
+    /// one file at a time; a model that failed is tried again on the next save.
+    /// </summary>
     public void UploadModelsToWeb(string projectName) {
         foreach (ModelAsset modelAsset in _assets) {
-            List<string> pathsToFiles = FileLoadingManager.Instance.GetAllFilesForAsset(modelAsset.FileHash);
-            print(pathsToFiles.Count);
-            foreach (string path in pathsToFiles) {
-                string fileName = Path.GetFileName(path);
-                ServerCommunicationManager.Instance.UploadFileToServer(
-                    path,
-                    fileName,
-                    projectName,
-                    modelAsset.FileHash
-                );
-            }
+            string key = UploadKey(projectName, modelAsset.FileHash);
+            if (_modelsOnServer.Contains(key) || !_queuedUploads.Add(key)) continue;
+            _uploadQueue.Enqueue((projectName, modelAsset.FileHash));
         }
+
+        if (_uploadCoroutine == null && _uploadQueue.Count > 0)
+            _uploadCoroutine = StartCoroutine(UploadQueuedModels());
+    }
+
+    IEnumerator UploadQueuedModels() {
+        while (_uploadQueue.Count > 0) {
+            var (projectName, fileHash) = _uploadQueue.Peek();
+            List<string> pathsToFiles = FileLoadingManager.Instance.GetAllFilesForAsset(fileHash);
+            bool allUploaded = pathsToFiles.Count > 0;
+
+            foreach (string path in pathsToFiles) {
+                bool done = false;
+                bool success = false;
+                ServerCommunicationManager.Instance.UploadFileToServer(path, Path.GetFileName(path), projectName, fileHash, ok => {
+                    success = ok;
+                    done = true;
+                });
+                yield return new WaitUntil(() => done);
+
+                if (!success) {
+                    allUploaded = false;
+                    break;
+                }
+            }
+
+            _uploadQueue.Dequeue();
+            string key = UploadKey(projectName, fileHash);
+            _queuedUploads.Remove(key);
+            if (allUploaded) _modelsOnServer.Add(key);
+            else Debug.LogWarning($"Model {fileHash} of project {projectName} was not uploaded, it's tried again on the next save");
+        }
+
+        _uploadCoroutine = null;
+    }
+
+    static string UploadKey(string projectName, string fileHash) {
+        return projectName + "/" + fileHash;
     }
 
 
@@ -332,6 +377,7 @@ public class AssetManager : Singleton<AssetManager> {
         modelAsset.SetModelGameObject(go);
 
         _assets.Add(modelAsset);
+        _modelsOnServer.Add(UploadKey(projectName, assetHash)); // Came from the server, no need to upload it on save
         onComplete(modelAsset);
     }
 

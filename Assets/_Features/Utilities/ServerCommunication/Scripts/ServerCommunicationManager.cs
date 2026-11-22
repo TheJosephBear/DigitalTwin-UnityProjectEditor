@@ -193,9 +193,9 @@ public class ServerCommunicationManager : Singleton<ServerCommunicationManager> 
     }
 
     // Upload file into a project
-    public void UploadFileToServer(string path, string fileName, string projectName, string assetHash) {
+    public void UploadFileToServer(string path, string fileName, string projectName, string assetHash, System.Action<bool> onComplete = null) {
         string url = $"{serverUrl}/upload_model_files";
-        StartCoroutine(UploadFileRequest(url, path, fileName, projectName, assetHash));
+        StartCoroutine(UploadFileRequest(url, path, fileName, projectName, assetHash, onComplete));
     }
 
     // Download file from a project
