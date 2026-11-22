@@ -96,12 +96,16 @@ public class FileBrowserManager : Singleton<FileBrowserManager> {
     }
 
     /// <summary>
-    /// Handles file selection failures and logs the reported error.
+    /// Handles file selection failures: logs the reported error and tells the user.
     /// </summary>
     /// <param name="error">
     /// Error message returned by the file browser.
     /// </param>
     void FileOpenFailedHandler(string error) {
         Debug.LogError($"File open failed: {error}");
+
+        // Most likely the WebGL heap is full, which a page reload clears
+        if (MessageDisplayManager.Instance != null)
+            MessageDisplayManager.Instance.ShowMessage("Soubor se nepodařilo načíst. Pokud se to opakuje, uložte projekt a obnovte stránku.", 8f);
     }
 }
