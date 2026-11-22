@@ -386,6 +386,7 @@ public class SurveyUIBuilder : MonoBehaviour {
         if (questionIndex < 0 || questionIndex >= _addedQuestions.Count) return false;
 
         _addedQuestions[questionIndex].QuestionElement?.RemoveFromHierarchy();
+        ReleaseViewRendersIn(_addedQuestions[questionIndex].QuestionElement);
         _addedQuestions.RemoveAt(questionIndex);
 
         RefreshAddQuestionBars();   
@@ -405,14 +406,20 @@ public class SurveyUIBuilder : MonoBehaviour {
         foreach (var question in _addedQuestions) {
             if (question.QuestionElement != null) {
                 question.QuestionElement.RemoveFromHierarchy();
+                ReleaseViewRendersIn(question.QuestionElement);
             }
         }
         _addedQuestions.Clear();
     }
 
+    private void OnDestroy() {
+        ClearAllQuestionTextures();
+    }
+
     #region View rendering
 
-    private Dictionary<string, RenderTexture> _createdTextures = new Dictionary<string, RenderTexture>();
+    // The render each element shows. An element rendered again gets a new texture, the old one is released.
+    private Dictionary<VisualElement, RenderTexture> _viewRenders = new Dictionary<VisualElement, RenderTexture>();
     private Dictionary<VisualElement, string> _pendingViewRenders = new Dictionary<VisualElement, string>();
     private const int ViewRenderWidth = 1024;
 
@@ -445,7 +452,11 @@ public class SurveyUIBuilder : MonoBehaviour {
 
         _pendingViewRenders.Remove(viewElement);
         RenderTexture rt = CreateRenderTexture(viewPointId, size.width / size.height);
-        if (rt != null) viewElement.style.backgroundImage = Background.FromRenderTexture(rt);
+        if (rt == null) return;
+
+        viewElement.style.backgroundImage = Background.FromRenderTexture(rt);
+        if (_viewRenders.TryGetValue(viewElement, out RenderTexture previous)) ReleaseRender(previous);
+        _viewRenders[viewElement] = rt;
     }
 
     void OnViewElementLaidOut(GeometryChangedEvent evt) {
@@ -455,6 +466,9 @@ public class SurveyUIBuilder : MonoBehaviour {
         viewElement.schedule.Execute(() => RenderPendingView(viewElement));
     }
 
+    /// <summary>
+    /// Renders the view into a new texture. The caller owns it and has to release and destroy it.
+    /// </summary>
     public RenderTexture CreateRenderTexture(string viewPointId, float aspect = 1f) {
         if (string.IsNullOrEmpty(viewPointId)) return null;
 
@@ -469,20 +483,39 @@ public class SurveyUIBuilder : MonoBehaviour {
         if (questionRT == null) return null;
         questionRT.name = "Question_Capture_" + viewPointId;
 
-        if(_createdTextures.ContainsKey(viewPointId)) _createdTextures.Remove(viewPointId);
-        _createdTextures.Add(viewPointId, questionRT);
-
         return questionRT;
     }
 
-    public void ClearAllQuestionTextures() {
-        foreach (var item in _createdTextures.Values) {
-            if (item != null) {
-                item.Release();
-                Destroy(item); // Important to prevent memory leaks in the editor
-            }
+    /// <summary>
+    /// Releases the renders shown in a removed question.
+    /// </summary>
+    void ReleaseViewRendersIn(VisualElement questionElement) {
+        if (questionElement == null) return;
+
+        List<VisualElement> removed = new List<VisualElement>();
+        foreach (VisualElement element in _viewRenders.Keys) {
+            if (questionElement == element || questionElement.Contains(element)) removed.Add(element);
         }
-        _createdTextures.Clear(); // Clear everything at once after the loop
+        foreach (VisualElement element in _pendingViewRenders.Keys) {
+            if (questionElement == element || questionElement.Contains(element)) removed.Add(element);
+        }
+
+        foreach (VisualElement element in removed) {
+            if (_viewRenders.TryGetValue(element, out RenderTexture rt)) ReleaseRender(rt);
+            _viewRenders.Remove(element);
+            _pendingViewRenders.Remove(element);
+        }
+    }
+
+    public void ClearAllQuestionTextures() {
+        foreach (var item in _viewRenders.Values) ReleaseRender(item);
+        _viewRenders.Clear();
+    }
+
+    static void ReleaseRender(RenderTexture rt) {
+        if (rt == null) return;
+        rt.Release();
+        Destroy(rt);
     }
 
     #endregion
