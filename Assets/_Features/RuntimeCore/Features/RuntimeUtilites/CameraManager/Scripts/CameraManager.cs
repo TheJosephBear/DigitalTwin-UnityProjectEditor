@@ -72,6 +72,8 @@ public class CameraManager: Singleton<CameraManager> {
     int _flyToVcamTargetPriority;
     bool _isLeftDragLooking;
     Coroutine _riseCoroutine;
+    bool _moveKeysConfigured;
+    bool _moveKeysBlocked;
 
     protected override void Awake() {
         base.Awake();
@@ -98,12 +100,52 @@ public class CameraManager: Singleton<CameraManager> {
     */
 
     private void Update() {
+        ConfigureMoveKeys();
+        BlockMoveKeysWhileTyping();
+
         if (_canUpdateFreecam) {
             UpdateFreeCamTransform();
             if (MainManagerBase.Instance is ViewingManager) LeftDragLook();
         }
 
         UpdateCameraSpeed();
+    }
+
+    /// <summary>
+    /// Editor only: WASD / Q / E move the camera without holding the right mouse button (the RTG camera's
+    /// hotkeys, shared with the viewer through GizmoManager.prefab, require it). Holding it still works.
+    /// Done once, as soon as the main manager says which scene this is (not known yet in Awake).
+    /// </summary>
+    void ConfigureMoveKeys() {
+        if (_moveKeysConfigured || MainManagerBase.Instance == null || GizmoManager.Instance == null) return;
+        _moveKeysConfigured = true;
+        if (!(MainManagerBase.Instance is EditorManager)) return;
+
+        foreach (var hotkey in MoveHotkeys()) hotkey.RMouseButton = false;
+    }
+
+    /// <summary>
+    /// Typing in a text field (pin name, survey...) mustn't move the camera, now that the keys work without the right mouse button
+    /// </summary>
+    void BlockMoveKeysWhileTyping() {
+        if (GizmoManager.Instance == null) return;
+
+        GameObject selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+        bool typing = selected != null && (selected.TryGetComponent(out TMPro.TMP_InputField _) || selected.TryGetComponent(out UnityEngine.UI.InputField _));
+        if (typing == _moveKeysBlocked) return;
+
+        _moveKeysBlocked = typing;
+        foreach (var hotkey in MoveHotkeys()) hotkey.IsEnabled = !typing;
+    }
+
+    System.Collections.Generic.IEnumerable<RTG.Hotkeys> MoveHotkeys() {
+        var hotkeys = GizmoManager.Instance.RTFocusCameraScript.Hotkeys;
+        yield return hotkeys.MoveForward;
+        yield return hotkeys.MoveBack;
+        yield return hotkeys.StrafeLeft;
+        yield return hotkeys.StrafeRight;
+        yield return hotkeys.MoveUp;
+        yield return hotkeys.MoveDown;
     }
 
     /// <summary>
