@@ -1,0 +1,14 @@
+{
+  "name": "phosphor-icons-render",
+  "private": true,
+  "type": "module",
+  "description": "Renders Phosphor icons to white PNGs for Unity (tint them with Image.color / -unity-background-image-tint-color).",
+  "scripts": {
+    "render": "node render.mjs"
+  },
+  "dependencies": {
+    "@phosphor-icons/core": "2.1.1",
+    "@resvg/resvg-js": "2.6.2",
+    "pngjs": "7.0.0"
+  }
+}

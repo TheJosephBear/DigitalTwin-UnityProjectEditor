@@ -1,0 +1,39 @@
+# Phosphor icons to render. One name per line, as on phosphoricons.com.
+# Lines starting with # are comments; text after a # on a line is ignored too.
+# Starter list = Phosphor equivalents of the current sprites in Assets/Media/Sprites.
+
+buildings           # 3DModelCityIcon
+x                   # CancelIcon
+cube                # CubeIcon
+trash               # DeleteIcon
+copy                # DuplicateIcon
+pencil-simple       # EditIcon / EditIconSlim
+sign-in             # EnterIcon
+export              # ExportIcon
+check-circle        # FinishedIcon
+sign-out            # Leave Icon
+map-trifold         # MapIcon
+map-pin             # PinIcon
+map-pin-plus        # map-marker-plus-custom
+plus                # PlusIcon / plus-custom
+minus               # minus
+magnifying-glass    # SearchIcon
+sun                 # SunIcon
+monitor             # TwoMonitorsIcon
+upload-simple       # UploadIcon
+download-simple     # download
+user                # UserIcon
+users               # people
+hammer              # WorkInProgressICON
+camera              # cameraIcon / camera-image
+video-camera        # video-plus-outline-custom
+gear                # cog-128
+lock                # lock
+floppy-disk         # save-128
+magnifying-glass-plus   # zoom-in-128
+magnifying-glass-minus  # zoom-out-128
+play                # run
+arrows-out-cardinal # position arrow
+arrow-clockwise     # rotation png
+arrows-out          # size arrow
+list-numbers        # numbersIcon

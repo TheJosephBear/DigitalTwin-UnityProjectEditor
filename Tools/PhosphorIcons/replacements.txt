@@ -1,0 +1,111 @@
+# Which project icon becomes which Phosphor icon. Edit, then run:  node replace.mjs
+#
+#   <icon path>  ->  <phosphor name | keep>  [size=N] [color=#rrggbb]   # note
+#
+# - The PNG is overwritten in place, so its GUID and every reference (prefabs, scenes, USS, UXML) stay as they are.
+# - The original is saved once to originals/. Setting an entry back to "keep" restores it.
+# - Icons are rendered white; Unity colors them from Resources/IconTheme.asset (ThemedIcon, IconTheme.uss).
+#   color=#rrggbb is only for a real exception.
+# - The size defaults to 64×64 px. Renders are always square, so every icon has the same padding.
+# - The sprite Pixels Per Unit is scaled with the size, so native and world-space sizes don't change.
+# - Notes must start with "# " (hash + space); "color=#..." is not a note.
+
+# ---------- Assets/Media/Sprites ----------
+Assets/Media/Sprites/3DModelCityIcon.png            -> city
+Assets/Media/Sprites/CancelIcon.png                 -> x-square
+Assets/Media/Sprites/Circle.png                     -> keep              # plain shape, not an icon
+Assets/Media/Sprites/CubeIcon.png                   -> cube
+Assets/Media/Sprites/DeleteIcon.png                 -> trash
+Assets/Media/Sprites/DuplicateIcon.png              -> copy
+Assets/Media/Sprites/EditIcon.png                   -> note-pencil
+Assets/Media/Sprites/EditIconSlim.png               -> note-pencil
+Assets/Media/Sprites/EnterIcon.png                  -> sign-in
+Assets/Media/Sprites/ExportIcon.png                 -> arrow-square-out
+Assets/Media/Sprites/FinishedIcon.png               -> check-square
+Assets/Media/Sprites/Leave Icon.png                 -> sign-out
+Assets/Media/Sprites/MapIcon.png                    -> map-trifold
+Assets/Media/Sprites/PinIcon.png                    -> map-pin
+Assets/Media/Sprites/PinSettingsIcon.png            -> sliders-horizontal  # Phosphor has no pin + gear icon
+Assets/Media/Sprites/PlaceholderImageSprite.png     -> keep              # image placeholder, not an icon
+Assets/Media/Sprites/PlusIcon.png                   -> plus-circle
+Assets/Media/Sprites/SearchIcon.png                 -> magnifying-glass
+Assets/Media/Sprites/SpriteTest.png                 -> keep              # white circle used as a UI shape
+Assets/Media/Sprites/SunIcon.png                    -> sun
+Assets/Media/Sprites/TwoMonitorsIcon.png            -> browsers          # multi-view
+Assets/Media/Sprites/UJEP logo HD.png               -> keep              # logo
+Assets/Media/Sprites/UJEP logo.png                  -> keep              # logo
+Assets/Media/Sprites/UploadIcon.png                 -> upload-simple
+Assets/Media/Sprites/UserIcon.png                   -> user              # also a world-space SpriteRenderer (FPS spawn)
+Assets/Media/Sprites/WorkInProgressICON.png         -> keep              # text badge, unused
+Assets/Media/Sprites/camera-image.png               -> camera            # screenshot button
+Assets/Media/Sprites/cameraIcon.png                 -> video-camera      # viewpoint button
+Assets/Media/Sprites/circle-opacity.png             -> circle-half       # opacity
+Assets/Media/Sprites/cog-128.png                    -> gear
+Assets/Media/Sprites/digital twin logo.png          -> keep              # logo
+Assets/Media/Sprites/digitalTwinBacc.png            -> keep              # background image
+Assets/Media/Sprites/download.png                   -> download-simple
+Assets/Media/Sprites/gradient.png                   -> keep              # gradient
+Assets/Media/Sprites/halfLeg.png                    -> keep              # pin billboard leg
+Assets/Media/Sprites/lock.png                       -> lock
+Assets/Media/Sprites/map-marker-plus-custom.png     -> map-pin-plus
+Assets/Media/Sprites/minus.png                      -> minus
+Assets/Media/Sprites/numbersIcon.png                -> list-numbers      # performance tracker
+Assets/Media/Sprites/people.png                     -> users-three
+Assets/Media/Sprites/plus-custom.png                -> plus
+Assets/Media/Sprites/position arrow.png             -> arrows-out-cardinal
+Assets/Media/Sprites/rotation png.png               -> arrows-clockwise
+Assets/Media/Sprites/run-settings.png               -> person-simple-run # Phosphor has no runner + gear icon
+Assets/Media/Sprites/run.png                        -> person-simple-run
+Assets/Media/Sprites/save-128.png                   -> floppy-disk
+Assets/Media/Sprites/size arrow.png                 -> arrows-vertical
+Assets/Media/Sprites/video-plus-outline-custom.png  -> video-camera-plus # add viewpoint (custom/, matches video-camera)
+Assets/Media/Sprites/zoom-in-128.png                -> magnifying-glass-plus
+Assets/Media/Sprites/zoom-out-128.png               -> magnifying-glass-minus
+
+# ---------- Survey UI icons (UI Toolkit) ----------
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/arrow-collapse-right.png           -> arrow-line-right
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/arrow-down-drop-circle-outline.png -> caret-circle-down
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/asterisk-crossed.png               -> keep      # Phosphor has no crossed-out asterisk
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/asterisk-red.png                   -> asterisk
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/asterisk.png                       -> asterisk
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/check-white.png                    -> check
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/checkbox-outline.png               -> check-square
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/chevron-down.png                   -> caret-down
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/chevron-left.png                   -> caret-left
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/chevron-right-box-outline.png      -> arrow-square-right
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/chevron-right-white.png            -> caret-right
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/chevron-right.png                  -> caret-right
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/chevron-up.png                     -> caret-up
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/close-thick.png                    -> x
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/close-white.png                    -> x
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/close.png                          -> x
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/content-save-outline.png           -> floppy-disk
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/content-save.png                   -> floppy-disk
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/dot-white.png                      -> keep      # radio-button dot, a UI shape
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/dots-grid.png                      -> dots-nine
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/dots-horizontal.png                -> dots-three
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/dots-vertical.png                  -> dots-three-vertical
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/exclamation-mark-crossed.png       -> keep      # Phosphor has no crossed-out exclamation mark
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/exclamation-mark.png               -> exclamation-mark
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/exit-to-app.png                    -> sign-out
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/grid.png                           -> grid-nine
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/icons8-survey-96.png               -> clipboard-text
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/image-multiple-outline.png         -> images
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/image-outline.png                  -> image
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/loupe.png                          -> plus-circle
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/magnify-plus-outline.png           -> magnifying-glass-plus
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/minus.png                          -> minus
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/pencil-outline.png                 -> pencil-simple
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/plus-box-outline.png               -> plus-square
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/plus.png                           -> plus
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/radiobox-marked.png                -> radio-button
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/rotate-right-white.png             -> arrow-clockwise
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/rotate-right.png                   -> arrow-clockwise
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/text-long.png                      -> text-align-left
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/text-short.png                     -> textbox    # short answer
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/text.png                           -> text-align-left
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/trash-can-outline.png              -> trash
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/tray-arrow-up-white.png            -> tray-arrow-up
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/tune-variant.png                   -> sliders-horizontal
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/video-3d-variant.png               -> cube       # 3D model question
+Assets/_Features/RuntimeCore/Features/SpecificFeatures/Survey/UI/Icons/video-outline.png                  -> video-camera
