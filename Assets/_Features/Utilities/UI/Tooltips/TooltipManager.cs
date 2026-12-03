@@ -65,6 +65,15 @@ public class TooltipManager: MonoBehaviour {
         if (showTooltipCoroutine != null)
             StopCoroutine(showTooltipCoroutine);
 
+        // Already shown (the hovered trigger changed its text, e.g. "Zkopírováno"): update it right away
+        if (tooltipPanel.activeSelf) {
+            showTooltipCoroutine = null;
+            tooltipText.text = text;
+            LayoutRebuilder.ForceRebuildLayoutImmediate(tooltipRect);
+            tooltipPanel.transform.position = ClampToScreen((Vector2)Input.mousePosition + offset);
+            return;
+        }
+
         showTooltipCoroutine = StartCoroutine(ShowTooltipAfterDelay(text));
     }
 
