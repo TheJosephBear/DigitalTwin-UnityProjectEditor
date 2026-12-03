@@ -165,8 +165,11 @@ public class PinManager: Singleton<PinManager> {
     public bool IsPlacing => _placingManager != null && _placingManager.IsPlacing;
 
     public void MarkUnsavedChanges() {
-        if (MainManagerBase.Instance is EditorManager editorManager) editorManager.ToggleUnsavedChanges(true);
+        EditorManager.MarkProjectUnsaved();
     }
+
+    /// <summary>The edited pin has changes not confirmed with its save button.</summary>
+    public bool HasUnsavedPinDraft => _contextUIInstance != null && _contextUIInstance.HasUnsavedChanges;
 
     #endregion
 

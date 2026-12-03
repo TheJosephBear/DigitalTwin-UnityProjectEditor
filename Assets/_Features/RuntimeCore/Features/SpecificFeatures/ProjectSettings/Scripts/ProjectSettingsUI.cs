@@ -17,20 +17,25 @@ public class ProjectSettingsUI: MonoBehaviour {
         SurveyToggleRef.SetWithoutNotify(manager.SurveyAllowed);
     }
 
+    // The setters are also used while loading, so only these user actions mark the project unsaved
     public void OnCamCollision(bool val) {
         _manager.ViewerCameraCollision = val;
+        EditorManager.MarkProjectUnsaved();
     }
 
     public void OnFPS(bool val) {
         _manager.FirstPersonAllowed = val;
+        EditorManager.MarkProjectUnsaved();
     }
 
     public void OnMultiview(bool val) {
         _manager.MultiviewAllowed = val;
+        EditorManager.MarkProjectUnsaved();
     }
 
     public void OnSurvey(bool val) {
         _manager.SurveyAllowed = val;
+        EditorManager.MarkProjectUnsaved();
     }
 
     public void OnX() {

@@ -59,6 +59,7 @@ public class MapUI : UIBehaviour {
     }
 
     public void OnRenameBaseMap(MapVariant mapVariant, string text) {
+        if (mapVariant.Name != text) EditorManager.MarkProjectUnsaved();
         MapManager.Instance.SetMapName(mapVariant, text);
         UpdateItems();
     }
@@ -73,6 +74,7 @@ public class MapUI : UIBehaviour {
     }
 
     public void OnRenameVariant(MapVariant mapVariant, string text) {
+        if (mapVariant.Name != text) EditorManager.MarkProjectUnsaved();
         MapManager.Instance.SetMapName(mapVariant, text);
         UpdateItems();
     }
@@ -85,6 +87,7 @@ public class MapUI : UIBehaviour {
     // Runs behind the upload's loading screen, then shows the new model in the list
     IEnumerator PlaceUploadedModel(IEnumerator placing) {
         yield return placing;
+        EditorManager.MarkProjectUnsaved();
         UpdateItems();
     }
 
@@ -94,6 +97,7 @@ public class MapUI : UIBehaviour {
 
     public void OnRemoveVariant(MapVariant mapVariant) {
         MapManager.Instance.RemoveMapVariant(mapVariant);
+        EditorManager.MarkProjectUnsaved();
         UpdateItems();
     }
 

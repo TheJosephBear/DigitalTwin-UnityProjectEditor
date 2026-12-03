@@ -7259,6 +7259,7 @@ MonoBehaviour:
   FPSEnterButton: {fileID: 0}
   FPSSettingsButton: {fileID: 3253694257706184332}
   SurveyButton: {fileID: 8330462972766486565}
+  SaveButton: {fileID: 8645859694911473304}
 --- !u!1 &6771719925112880749
 GameObject:
   m_ObjectHideFlags: 0
@@ -12349,6 +12350,17 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   tooltipContent: "Ulo\u017Eit"
+--- !u!114 &8645859694911473304 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 1863190268550901723, guid: 393b80a1e9bbb6848ae0af8fdb2ac486, type: 3}
+  m_PrefabInstance: {fileID: 7937350495614544195}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8086295636716424703}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e29b1a8efbd4b44bb3f3716e73f07ff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
 --- !u!1001 &8206911165399050860
 PrefabInstance:
   m_ObjectHideFlags: 0

@@ -154,6 +154,9 @@ public class FPSManager: Singleton<FPSManager> {
 
     private bool confirmationOpen = false;
 
+    /// <summary>The open FPS settings panel has changes not confirmed with its save button.</summary>
+    public bool HasUnsavedUIChanges => uiInstance != null && uiInstance.gameObject.activeSelf && uiInstance.HasUnsavedChanges;
+
     /// <summary>
     /// Closes the FPS UI. Asks for confirmation first if the settings have unsaved changes.
     /// </summary>

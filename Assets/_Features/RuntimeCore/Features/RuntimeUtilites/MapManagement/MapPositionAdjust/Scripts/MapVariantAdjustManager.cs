@@ -70,6 +70,7 @@ public class MapVariantAdjustManager : Singleton<MapVariantAdjustManager> {
                 copyTransform.position,
                 copyTransform.rotation.eulerAngles
             );
+            EditorManager.MarkProjectUnsaved();
         }
 
         GizmoManager.Instance.HideGizmo();

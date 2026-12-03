@@ -9,22 +9,99 @@ public class EditorManager : MainManagerBase {
     bool _hasUnsavedChanges = false;
     public bool HasUnsavedChanges => _hasUnsavedChanges;
 
-    public void ToggleUnsavedChanges(bool unsavedChanges) { 
+    int _savesInProgress = 0;
+    /// <summary>True while the project data is being uploaded.</summary>
+    public bool IsSaving => _savesInProgress > 0;
+
+    /// <summary>Raised when HasUnsavedChanges or IsSaving changes (e.g. to enable/disable the save button).</summary>
+    public event Action SaveStateChanged;
+
+    // How often unsaved edits in open panels (survey, pin, view point, FPS settings) are checked for the browser leave warning
+    const float LeaveWarningCheckSeconds = 1f;
+    const float SavedMessageSeconds = 3f;
+
+    public void ToggleUnsavedChanges(bool unsavedChanges) {
+        if (_hasUnsavedChanges == unsavedChanges) return;
         _hasUnsavedChanges = unsavedChanges;
+        OnSaveStateChanged();
     }
 
+    /// <summary>
+    /// Marks the opened project as changed. Does nothing outside the editor (in the viewer).
+    /// </summary>
+    public static void MarkProjectUnsaved() {
+        if (Instance is EditorManager editorManager) editorManager.ToggleUnsavedChanges(true);
+    }
+
+    // Not guarded against a save already uploading: saving on exit must serialize the current state right away
+    // (the managers are cleared after it). The save button stays disabled while uploading instead.
     public void SaveProject() {
+        _savesInProgress++;
 
     //    MessageDisplayManager.Instance.DisplayMessage("SaveProject()");
         ProjectManager.Instance.SaveProject(ProjectSerializer.SerializeProject(), (success) => {
-            if (success) return;
-            // Not on the server, ask again on exit
-            ToggleUnsavedChanges(true);
-            if (MessageDisplayManager.Instance != null) MessageDisplayManager.Instance.ShowMessage("Uložení projektu se nezdařilo.");
+            _savesInProgress--;
+            if (!success) {
+                // Not on the server, ask again on exit
+                _hasUnsavedChanges = true;
+                if (MessageDisplayManager.Instance != null) MessageDisplayManager.Instance.ShowMessage("Uložení projektu se nezdařilo.");
+            } else if (MessageDisplayManager.Instance != null) {
+                // The greyed out save button alone doesn't say the save went through
+                MessageDisplayManager.Instance.ShowMessage("Projekt byl uložen.", SavedMessageSeconds);
+            }
+            // This manager may already be destroyed (saved on exit), the leave warning still has to be cleared
+            if (this != null) {
+                OnSaveStateChanged();
+            } else if (_savesInProgress == 0) {
+                BrowserLeaveGuard.Set(false);
+            }
         });
-        ToggleUnsavedChanges(false);
+        _hasUnsavedChanges = false;
+        OnSaveStateChanged();
         UpdateProjectPreview();
     }
+
+    void OnSaveStateChanged() {
+        UpdateLeaveWarning();
+        SaveStateChanged?.Invoke();
+    }
+
+    #region Browser leave warning
+
+    void Start() {
+        StartCoroutine(LeaveWarningCoroutine());
+    }
+
+    void OnDestroy() {
+        // Back on the project list there is nothing to lose, unless the last save is still uploading
+        if (!IsSaving) BrowserLeaveGuard.Set(false);
+    }
+
+    IEnumerator LeaveWarningCoroutine() {
+        var wait = new WaitForSecondsRealtime(LeaveWarningCheckSeconds);
+        while (true) {
+            UpdateLeaveWarning();
+            yield return wait;
+        }
+    }
+
+    /// <summary>
+    /// The browser asks before closing the tab, reloading or going back while something would be lost.
+    /// </summary>
+    void UpdateLeaveWarning() {
+        BrowserLeaveGuard.Set(_hasUnsavedChanges || IsSaving || HasUnsavedDrafts());
+    }
+
+    // Edits in open panels that have their own save button and aren't in the project yet
+    bool HasUnsavedDrafts() {
+        if (ActiveState == AppState.Survey && SurveyManager.Instance != null && SurveyManager.Instance.HasUnsavedSurveyChanges()) return true;
+        if (PinManager.Instance != null && PinManager.Instance.HasUnsavedPinDraft) return true;
+        if (ViewManager.Instance != null && ViewManager.Instance.HasUnsavedViewDraft) return true;
+        if (FPSManager.Instance != null && FPSManager.Instance.HasUnsavedUIChanges) return true;
+        return false;
+    }
+
+    #endregion
 
     // Proportions of the preview box in the project list (ImageContainer in ProjectListItem.prefab, 163.49 x 104.91),
     // the image fills it without being cropped

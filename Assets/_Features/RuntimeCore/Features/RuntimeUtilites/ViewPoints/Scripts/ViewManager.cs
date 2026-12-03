@@ -29,6 +29,9 @@ public class ViewManager : Singleton<ViewManager> {
     public bool isActivelyShowingCam = false;
     public bool isViewMovingActive = false;
 
+    /// <summary>The edited view point has changes not confirmed with its save button.</summary>
+    public bool HasUnsavedViewDraft => _viewMovingScript != null && _viewMovingScript.HasUnsavedDraft;
+
     [System.Serializable]
     public class OnViewAdded : UnityEvent<ViewPoint> { }
     public OnViewAdded OnViewPointAddedEvent;

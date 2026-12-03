@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.UI;
 
 public class EditorHUDui : UIBehaviour, IProjectSettingsListener {
 
@@ -7,6 +8,15 @@ public class EditorHUDui : UIBehaviour, IProjectSettingsListener {
     public GameObject FPSEnterButton;
     public GameObject FPSSettingsButton;
     public GameObject SurveyButton;
+    [Tooltip("Disabled while there is nothing to save or the project is being saved")]
+    public Button SaveButton;
+
+    const float DisabledIconOpacity = 0.4f;
+    const string SavedTooltip = "Všechny změny jsou uložené";
+    const string SavingTooltip = "Ukládám…";
+    EditorManager _subscribedEditorManager;
+    TooltipTrigger _saveTooltip;
+    string _saveTooltipDefault; // The prefab's text ("Uložit"), shown while there is something to save
 
     public override void Show() {
         base.Show();
@@ -27,6 +37,7 @@ public class EditorHUDui : UIBehaviour, IProjectSettingsListener {
         // On scene load the manager may not be awake yet, Start registers again in that case
         if (ProjectSettingsManager.Instance != null)
             ProjectSettingsManager.Instance.AddObserver(this);
+        SubscribeToSaveState();
         /*  GlobalSettings.OnSettingsLoadedOrChanged += HandleSettingsUpdated;
 
           if (GlobalSettings.Instance != null && GlobalSettings.Instance.IsLoaded) {
@@ -37,11 +48,16 @@ public class EditorHUDui : UIBehaviour, IProjectSettingsListener {
     private void Start() {
         if (ProjectSettingsManager.Instance != null)
             ProjectSettingsManager.Instance.AddObserver(this);
+        SubscribeToSaveState();
     }
 
     private void OnDisable() {
         if (ProjectSettingsManager.Instance != null)
             ProjectSettingsManager.Instance.RemoveObserver(this);
+        if (_subscribedEditorManager != null) {
+            _subscribedEditorManager.SaveStateChanged -= RefreshSaveButton;
+            _subscribedEditorManager = null;
+        }
         //  GlobalSettings.OnSettingsLoadedOrChanged -= HandleSettingsUpdated;
     }
     /*
@@ -53,6 +69,42 @@ public class EditorHUDui : UIBehaviour, IProjectSettingsListener {
         GlobalSettings.Instance.Set(data => data.IsCameraCollisionOn = toggleOn);
     }
     */
+    #endregion
+
+    #region Save button
+
+    // On scene load the manager may not be awake yet in OnEnable, Start subscribes again in that case
+    void SubscribeToSaveState() {
+        if (_subscribedEditorManager == null && MainManagerBase.Instance is EditorManager editorMgr) {
+            _subscribedEditorManager = editorMgr;
+            editorMgr.SaveStateChanged += RefreshSaveButton;
+        }
+        RefreshSaveButton();
+    }
+
+    // Disabled = everything is saved (feedback after saving) or a save is uploading (no repeated saves)
+    void RefreshSaveButton() {
+        if (SaveButton == null) return;
+        EditorManager editorMgr = MainManagerBase.Instance as EditorManager;
+        bool isSaving = editorMgr != null && editorMgr.IsSaving;
+        bool canSave = editorMgr != null && editorMgr.HasUnsavedChanges && !isSaving;
+        SaveButton.interactable = canSave;
+
+        // A greyed out button alone doesn't say why, the tooltip does
+        if (_saveTooltip == null) {
+            _saveTooltip = SaveButton.GetComponentInParent<TooltipTrigger>(true);
+            if (_saveTooltip != null) _saveTooltipDefault = _saveTooltip.Content;
+        }
+        if (_saveTooltip != null)
+            _saveTooltip.Content = canSave ? _saveTooltipDefault : isSaving ? SavingTooltip : SavedTooltip;
+
+        // The button tint doesn't reach the icon, a themed icon is dimmed through its opacity
+        foreach (ThemedIcon icon in SaveButton.GetComponentsInChildren<ThemedIcon>(true)) {
+            if (SaveButton.targetGraphic != null && icon.gameObject == SaveButton.targetGraphic.gameObject) continue;
+            icon.Opacity = canSave ? 1f : DisabledIconOpacity;
+        }
+    }
+
     #endregion
 
     #region ButtonFunctions
@@ -109,6 +161,7 @@ public class EditorHUDui : UIBehaviour, IProjectSettingsListener {
 
     public void OnSave() {
         if (MainManagerBase.Instance is EditorManager editorMgr) {
+            if (editorMgr.IsSaving) return;
             editorMgr.SaveProject();
         }
     }

@@ -300,7 +300,10 @@ public class SunIRLUI: MonoBehaviour {
         if (isInitializing) return;
 
         if (TryParseCoordinate(latitudeInput.text, out float lat) && TryParseCoordinate(longitudeInput.text, out float lon)) {
+            Vector2 previous = sunManager.Coordinates;
             sunManager.UpdateCoordinates(lat, lon);
+            // End edit also fires when the field just loses focus
+            if (sunManager.Coordinates != previous) EditorManager.MarkProjectUnsaved();
         }
 
         // Shows what the sun uses: the typed value clamped to the valid range, or the previous one if it isn't a number
@@ -312,6 +315,7 @@ public class SunIRLUI: MonoBehaviour {
         if (isInitializing) return;
 
         sunManager.SetUseCurrentTime(isOn);
+        EditorManager.MarkProjectUnsaved();
     }
 
     // Any manual date/time change "locks" the time: the live clock stops and the value stays fixed
@@ -338,6 +342,7 @@ public class SunIRLUI: MonoBehaviour {
         LockToManualTime();
         DateTime date = DateFromSlider();
         sunManager.UpdateDate((uint)date.Year, (uint)date.Month, (uint)date.Day);
+        EditorManager.MarkProjectUnsaved();
     }
 
     private void OnTimeChanged(float _) {
@@ -347,6 +352,7 @@ public class SunIRLUI: MonoBehaviour {
         LockToManualTime();
         int totalMinutes = SliderTotalMinutes();
         sunManager.UpdateTime((uint)(totalMinutes / 60), (uint)(totalMinutes % 60));
+        EditorManager.MarkProjectUnsaved();
     }
 
     #endregion

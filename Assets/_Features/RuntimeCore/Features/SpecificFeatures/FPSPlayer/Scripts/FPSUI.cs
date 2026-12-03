@@ -98,6 +98,7 @@ public class FPSUI: MonoBehaviour {
         if (_draftSpawn != _manager.SpawnPosition)
             _manager.SetSpawnPosition(_draftSpawn);   // manager calls DisplaySpawnPosition with the saved value
         _manager.ApplySettings(_draft);           // manager applies, then calls DisplaySettings with the saved values
+        EditorManager.MarkProjectUnsaved();       // the settings and spawn point are saved with the project
     }
 
     /// <summary>Hook to an optional "Reset to defaults" button. Loads the defaults as an unsaved draft.</summary>

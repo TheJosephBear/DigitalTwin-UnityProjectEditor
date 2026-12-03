@@ -15,6 +15,8 @@ public class ViewMovingManager : MonoBehaviour {
     bool _movingActive = false;
 
     public bool HasUnsavedChanges => _unsavedChanges;
+    /// <summary>A view point is being edited and has changes not confirmed with its save button.</summary>
+    public bool HasUnsavedDraft => _movingActive && _unsavedChanges;
 
     void Awake() {
         _movementScript = GetComponent<CustomMovement>();
