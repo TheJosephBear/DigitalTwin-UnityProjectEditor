@@ -78,6 +78,9 @@ public class CameraManager: Singleton<CameraManager> {
 
         _cinemachineBrainRefference = FindAnyObjectByType<CinemachineBrain>();
 
+        // Near/far clip planes follow the model's size (added here so both the editor and the viewer get it)
+        if (GetComponent<CameraClipPlanes>() == null) gameObject.AddComponent<CameraClipPlanes>();
+
         // The free cam belongs to this manager's own scene (Editing or Viewing). MainManagerBase.Instance
         // can't be used here: Awake order between scene objects isn't guaranteed, so it may not be set yet.
         _vCamFreeCamRefference = Instantiate(VcamFreeCamPrefab, InitialCameraPosition.position, InitialCameraPosition.rotation);

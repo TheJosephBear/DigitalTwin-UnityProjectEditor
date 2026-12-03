@@ -201,6 +201,9 @@ public class MapManager : Singleton<MapManager> {
         return new List<MapVariant>(_mapVariants);
     }
 
+    /// <summary>The variants without a copy, for checks that run every frame. Don't modify.</summary>
+    public IReadOnlyList<MapVariant> VariantsReadOnly => _mapVariants;
+
     #region Transform offsetting
 
     /// <summary>
