@@ -20,6 +20,9 @@ using Debug = UnityEngine.Debug;
 /// builds it over frames (<see cref="AssetManager.BuildPreparedAsset"/> on older commits).
 /// Every model gets screenshots and stats in TestResults/ModelUpload/&lt;run&gt;/report.html
 /// (menu Tools > Model Upload Tests > Open Latest Report).
+/// With a server set (Tools > Model Upload Tests > Server Round Trip, e.g. https://dtwin.rqa.cz) each model then also goes
+/// through it: uploaded into a new project of the test account the way the editor saves it, opened from there again the
+/// way a project is opened (list, download, build), compared with the uploaded model, and the project is deleted.
 /// </summary>
 /// <remarks>
 /// Play mode, because the managers are MonoBehaviour singletons set up in Awake and the loaded model is rendered.
@@ -49,6 +52,11 @@ public class ModelUploadTests {
 
     [SetUp]
     public void SetUp() {
+        if (TestServer.Enabled && !TestServer.HasCredentials) {
+            Assert.Fail($"The tests go through {TestServer.Url}, but there's no test account: set it with " +
+                "Tools > Model Upload Tests > Server Round Trip (or DT_TEST_SERVER_USER / DT_TEST_SERVER_PASSWORD)");
+        }
+
         _managersRoot = new GameObject("ModelUploadTests Managers");
 
 #if UNITY_EDITOR
@@ -69,6 +77,13 @@ public class ModelUploadTests {
         Assert.AreSame(assetManager, AssetManager.Instance, "AssetManager singleton wasn't replaced");
         Assert.IsNotNull(FileLoadingManager.Instance, "FileLoadingManager singleton missing");
 
+        if (TestServer.Enabled) {
+            _server = new GameObject("ServerCommunicationManager").AddComponent<ServerCommunicationManager>();
+            _server.transform.SetParent(_managersRoot.transform);
+            _server.serverUrl = TestServer.Url;
+            Assert.AreSame(_server, ServerCommunicationManager.Instance, "ServerCommunicationManager singleton wasn't replaced");
+        }
+
         _warnings.Clear();
         _errors.Clear();
         Application.logMessageReceived += OnLog;
@@ -78,9 +93,20 @@ public class ModelUploadTests {
     public IEnumerator TearDown() {
         Application.logMessageReceived -= OnLog;
 
+        // A test that stopped half way may have left its project on the server
+        yield return DeleteServerProject();
+        _server = null;
+
         if (_asset != null) UnityEngine.Object.DestroyImmediate(_asset.gameObject);
         _asset = null;
+        if (_downloadedModel != null) UnityEngine.Object.DestroyImmediate(_downloadedModel);
+        _downloadedModel = null;
         if (_managersRoot != null) UnityEngine.Object.DestroyImmediate(_managersRoot);
+
+        if (_downloadFolder != null && Directory.Exists(_downloadFolder)) {
+            try { Directory.Delete(_downloadFolder, true); } catch (Exception e) { Debug.LogWarning($"Couldn't delete {_downloadFolder}: {e.Message}"); }
+        }
+        _downloadFolder = null;
 
         // Delete the copy in persistentDataPath only if this test made it (it may be a real cached upload otherwise)
         if (_createdHashFolder != null && Directory.Exists(_createdHashFolder)) {
@@ -102,12 +128,13 @@ public class ModelUploadTests {
         else if (type == LogType.Error || type == LogType.Exception || type == LogType.Assert) _errors.Add(message);
     }
 
-    [UnityTest, Timeout(300000)]
+    // The timeouts leave room for the upload and download when the tests go through a server
+    [UnityTest, Timeout(600000)]
     public IEnumerator UploadModel([ValueSource(nameof(StandardCases))] TestModelCatalog.ModelCase modelCase) {
         yield return Upload(modelCase);
     }
 
-    [UnityTest, Explicit("Big models, run them on purpose"), Category("Heavy"), Timeout(1200000)]
+    [UnityTest, Explicit("Big models, run them on purpose"), Category("Heavy"), Timeout(2400000)]
     public IEnumerator UploadHeavyModel([ValueSource(nameof(HeavyCases))] TestModelCatalog.ModelCase modelCase) {
         yield return Upload(modelCase);
     }
@@ -242,6 +269,8 @@ public class ModelUploadTests {
             _asset.gameObject.SetActive(false);
         }
 
+        if (TestServer.Enabled && _asset != null) yield return ServerRoundTrip(modelCase, entry);
+
         entry.Warnings.AddRange(_warnings);
         entry.Errors.AddRange(_errors);
         ModelUploadReport.Add(entry);
@@ -258,8 +287,203 @@ public class ModelUploadTests {
             problems.Add($"model is {MaxComponent(bounds.size) / 1000f:N0} km across, the coordinates were probably misread (decimal commas?)");
         if (modelCase.ExpectTextures && entry.Textures == 0) problems.Add("no textures on materials, but the selection has some");
 
+        if (entry.ServerTested) {
+            if (!entry.ServerLoaded) {
+                problems.Add($"through {TestServer.Url}: {entry.ServerFailure}");
+            } else {
+                if (entry.DownloadedFiles != entry.UploadedFiles)
+                    problems.Add($"uploaded {entry.UploadedFiles} files to the server, it lists {entry.DownloadedFiles}");
+                if (entry.ServerVertices != entry.Vertices || entry.ServerTriangles != entry.Triangles)
+                    problems.Add($"the model opened from the server has {entry.ServerVertices:N0} vertices / {entry.ServerTriangles:N0} triangles, " +
+                        $"the uploaded one {entry.Vertices:N0} / {entry.Triangles:N0}");
+                if (entry.ServerTextures != entry.Textures)
+                    problems.Add($"the model opened from the server has {entry.ServerTextures} textures, the uploaded one {entry.Textures}");
+            }
+        }
+
         if (problems.Count > 0) Assert.Fail($"{modelCase.Name}: {string.Join("; ", problems)}");
     }
+
+    #region Server round trip
+
+    ServerCommunicationManager _server;
+    string _serverProject;     // the test's project on the server, deleted in TearDown if the round trip didn't get to it
+    string _downloadFolder;    // persistentDataPath/<server hash>, where the download is written
+    GameObject _downloadedModel;
+
+    /// <summary>
+    /// Uploads the loaded model to <see cref="TestServer.Url"/> into a new project, opens it from there again and
+    /// deletes the project. Fills the server columns of the report; a failure is in <c>entry.ServerFailure</c>.
+    /// </summary>
+    IEnumerator ServerRoundTrip(TestModelCatalog.ModelCase modelCase, ModelUploadReport.Entry entry) {
+        entry.ServerTested = true;
+        string localHash = _asset.FileHash;
+        // The server stores the files under another hash than the local copy, so the download is written to a folder
+        // of its own (persistentDataPath/<hash>) instead of over the uploaded files or a real cached upload
+        string serverHash = "e2e" + localHash;
+
+        bool done = false, ok = false;
+        string message = null;
+
+        // 1. Log in (the session cookie is kept for the next requests) and make a project for this model
+        _server.Login(TestServer.User, TestServer.Password, (success, text) => { ok = success; message = text; done = true; });
+        yield return new WaitUntil(() => done);
+        if (!ok) {
+            entry.ServerFailure = $"Login as {TestServer.User} failed: {message}";
+            yield break;
+        }
+
+        string projectName = $"e2e_{ModelUploadReport.Sanitize(modelCase.Name)}_{DateTime.Now:yyyyMMdd_HHmmss}";
+        done = false;
+        _server.CreateProject(projectName, Guid.NewGuid().ToString(), (success, text) => { ok = success; message = text; done = true; });
+        yield return new WaitUntil(() => done);
+        if (!ok) {
+            entry.ServerFailure = $"Creating the project {projectName} failed: {message}";
+            yield break;
+        }
+        _serverProject = projectName;
+        entry.ServerProject = projectName;
+
+        // 2. Upload like AssetManager.UploadQueuedModels on save: every file of the model's folder, one request at a time
+        List<string> localFiles = FileLoadingManager.Instance.GetAllFilesForAsset(localHash);
+        entry.UploadedFiles = localFiles.Count;
+        entry.UploadMB = localFiles.Sum(p => new FileInfo(p).Length) / MB;
+        var watch = Stopwatch.StartNew();
+        foreach (string path in localFiles) {
+            done = false;
+            _server.UploadFileToServer(path, Path.GetFileName(path), projectName, serverHash, success => { ok = success; done = true; });
+            yield return new WaitUntil(() => done);
+            if (!ok) {
+                entry.ServerFailure = $"Uploading {Path.GetFileName(path)} failed";
+                yield break;
+            }
+        }
+        entry.UploadSeconds = watch.Elapsed.TotalSeconds;
+
+        // 3. Free the uploaded model, only the one from the server is in memory while it's built
+        UnityEngine.Object.DestroyImmediate(_asset.gameObject);
+        _asset = null;
+        yield return Resources.UnloadUnusedAssets();
+        GC.Collect();
+
+        // 4. Download like AssetManager.DownloadAssetCoroutine: list the files, request them all at once, write them to disk
+        _downloadFolder = Path.Combine(Application.persistentDataPath, serverHash);
+        if (Directory.Exists(_downloadFolder)) Directory.Delete(_downloadFolder, true);
+
+        watch.Restart();
+        List<string> fileNames = null;
+        done = false;
+        _server.ListFilesForAsset(projectName, serverHash, files => { fileNames = files; done = true; });
+        yield return new WaitUntil(() => done);
+        if (fileNames == null || fileNames.Count == 0) {
+            entry.ServerFailure = "The server lists no files for the uploaded model";
+            yield break;
+        }
+        entry.DownloadedFiles = fileNames.Count;
+
+        int remaining = fileNames.Count;
+        long downloadedBytes = 0;
+        var failedFiles = new List<string>();
+        foreach (string name in fileNames) {
+            string fileName = name;
+            _server.DownloadFileFromServer(projectName, serverHash, fileName, data => {
+                if (data == null) {
+                    failedFiles.Add(fileName);
+                } else {
+                    downloadedBytes += data.Length;
+                    string ext = Path.GetExtension(fileName).ToLower();
+                    if (ext == ".obj") FileLoadingManager.Instance.CreateOBJFromBytes(serverHash, fileName, data);
+                    else if (ext == ".mtl") FileLoadingManager.Instance.CreateMTLFromBytes(serverHash, fileName, data);
+                    else FileLoadingManager.Instance.CreateTextureFromBytes(serverHash, fileName, data);
+                }
+                remaining--;
+            });
+        }
+        yield return new WaitUntil(() => remaining == 0);
+        entry.DownloadSeconds = watch.Elapsed.TotalSeconds;
+        entry.DownloadMB = downloadedBytes / MB;
+        if (failedFiles.Count > 0) {
+            entry.ServerFailure = $"Downloading failed: {string.Join(", ", failedFiles)}";
+            yield break;
+        }
+
+        // 5. Build it like opening the project
+        GC.Collect();
+        watch.Restart();
+        GameObject built = null;
+        yield return RunCatching(FileLoadingManager.Instance.BuildFromDownloadedFilesCoroutine(serverHash, modelCase.Name, go => built = go), e => {
+            entry.ServerFailure = "BuildFromDownloadedFilesCoroutine threw: " + e.Message;
+            Debug.LogException(e);
+        });
+        entry.ServerBuildSeconds = watch.Elapsed.TotalSeconds;
+        _downloadedModel = built;
+
+        if (built == null) {
+            if (entry.ServerFailure == null) entry.ServerFailure = "The model downloaded from the server didn't load.";
+        } else {
+            entry.ServerLoaded = true;
+            var stats = new ModelUploadReport.Entry();
+            CollectStats(built, stats);
+            entry.ServerVertices = stats.Vertices;
+            entry.ServerTriangles = stats.Triangles;
+            entry.ServerTextures = stats.Textures;
+        }
+
+        // 6. Remove the project (unless it's kept to look at)
+        yield return DeleteServerProject();
+    }
+
+    IEnumerator DeleteServerProject() {
+        if (_serverProject == null) yield break;
+        string projectName = _serverProject;
+        _serverProject = null;
+
+        if (TestServer.KeepProjects) {
+            Debug.Log($"[ModelUploadTests] Kept the project '{projectName}' on {TestServer.Url}");
+            yield break;
+        }
+        if (_server == null) {
+            Debug.LogWarning($"[ModelUploadTests] Couldn't delete the project '{projectName}' on {TestServer.Url}, delete it by hand");
+            yield break;
+        }
+
+        bool done = false;
+        _server.DeleteProject(projectName, (ok, text) => {
+            if (!ok) Debug.LogWarning($"[ModelUploadTests] Deleting the project '{projectName}' on {TestServer.Url} failed: {text}");
+            done = true;
+        });
+        float start = Time.realtimeSinceStartup;
+        yield return new WaitUntil(() => done || Time.realtimeSinceStartup - start > 60f);
+    }
+
+    /// <summary>
+    /// Runs a coroutine and the ones it yields by hand, so an exception in it goes to <paramref name="onError"/> and the
+    /// test still writes its report, instead of the test ending on the spot.
+    /// </summary>
+    static IEnumerator RunCatching(IEnumerator routine, Action<Exception> onError) {
+        var stack = new Stack<IEnumerator>();
+        stack.Push(routine);
+        while (stack.Count > 0) {
+            object current;
+            try {
+                if (!stack.Peek().MoveNext()) {
+                    stack.Pop();
+                    continue;
+                }
+                current = stack.Peek().Current;
+            } catch (Exception e) {
+                onError(e);
+                yield break;
+            }
+            if (current is IEnumerator nested) {
+                stack.Push(nested);
+                continue;
+            }
+            yield return current;
+        }
+    }
+
+    #endregion
 
     static void CollectStats(GameObject model, ModelUploadReport.Entry entry) {
         var renderers = model.GetComponentsInChildren<Renderer>(true);

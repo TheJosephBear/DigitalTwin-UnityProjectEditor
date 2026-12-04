@@ -41,6 +41,25 @@ public static class ModelUploadReport {
         public List<string> Warnings = new List<string>();
         public List<string> Errors = new List<string>();
         public List<string> Screenshots = new List<string>(); // file names inside the run folder
+
+        // Through the server (TestServer), when one is set
+        public bool ServerTested;
+        public bool ServerLoaded;
+        public string ServerFailure;
+        public string ServerProject;
+        public int UploadedFiles;
+        public double UploadMB;
+        public double UploadSeconds;      // all files, one request at a time, like the editor's save
+        public int DownloadedFiles;
+        public double DownloadMB;
+        public double DownloadSeconds;    // listing the files + downloading them all at once, like opening a project
+        public double ServerBuildSeconds; // building the downloaded model
+        public long ServerVertices;
+        public long ServerTriangles;
+        public int ServerTextures;
+
+        /// <summary>What opening the project costs after the page has loaded: download + build.</summary>
+        public double OpenSeconds => DownloadSeconds + ServerBuildSeconds;
     }
 
     static readonly List<Entry> _entries = new List<Entry>();
@@ -55,7 +74,8 @@ public static class ModelUploadReport {
     public static string RunFolder {
         get {
             if (_runFolder == null) {
-                _runFolder = Path.Combine(ProjectRoot, "TestResults", "ModelUpload", $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{Commit}");
+                string server = TestServer.Enabled ? "_" + TestServer.Host : "";
+                _runFolder = Path.Combine(ProjectRoot, "TestResults", "ModelUpload", $"{DateTime.Now:yyyy-MM-dd_HH-mm-ss}_{Commit}{server}");
                 Directory.CreateDirectory(_runFolder);
             }
             return _runFolder;
@@ -108,6 +128,7 @@ public static class ModelUploadReport {
         _entries.Clear();
         _runFolder = null;
         _commit = null;
+        _serverUrl = null;
     }
 
     #region Screenshots
@@ -225,17 +246,42 @@ public static class ModelUploadReport {
                 F(e.NativeRetainedMB, "0.00"), e.Vertices, e.Triangles, e.Textures, F(e.BuildSeconds, "0.00")));
         }
         File.WriteAllText(Path.Combine(RunFolder, "memory.csv"), csv.ToString(), Encoding.UTF8);
+        if (_entries.Any(e => e.ServerTested)) {
+            var serverCsv = new StringBuilder("model,server,loaded,uploaded_files,upload_mb,upload_s,upload_mbit_s,downloaded_files,download_mb,download_s," +
+                "download_mbit_s,build_s,open_s,local_build_s,vertices_match,error\n");
+            foreach (var e in _entries.Where(e => e.ServerTested)) {
+                serverCsv.AppendLine(string.Join(",", e.Name, ServerUrl, e.ServerLoaded, e.UploadedFiles, F(e.UploadMB, "0.00"), F(e.UploadSeconds, "0.00"),
+                    F(Mbit(e.UploadMB, e.UploadSeconds), "0.0"), e.DownloadedFiles, F(e.DownloadMB, "0.00"), F(e.DownloadSeconds, "0.00"),
+                    F(Mbit(e.DownloadMB, e.DownloadSeconds), "0.0"), F(e.ServerBuildSeconds, "0.00"), F(e.OpenSeconds, "0.00"), F(e.BuildSeconds, "0.00"),
+                    Matches(e), Csv(e.ServerFailure)));
+            }
+            File.WriteAllText(Path.Combine(RunFolder, "server.csv"), serverCsv.ToString(), Encoding.UTF8);
+        }
         File.WriteAllText(Path.Combine(RunFolder, "report.md"), BuildMarkdown(), Encoding.UTF8);
         File.WriteAllText(Path.Combine(RunFolder, "report.html"), BuildHtml(), Encoding.UTF8);
     }
 
     static string F(double value, string format = "0.##") => value.ToString(format, CultureInfo.InvariantCulture);
 
+    // The server of the run, kept from its first entry (the setting may change while the report is open)
+    static string _serverUrl;
+    static string ServerUrl => _serverUrl ?? (_serverUrl = TestServer.Url);
+
+    /// <summary>Megabits per second, from mebibytes.</summary>
+    static double Mbit(double mb, double seconds) => seconds > 0 ? mb * 1024 * 1024 * 8 / 1e6 / seconds : 0;
+
+    static bool Matches(Entry e) => e.ServerLoaded && e.ServerVertices == e.Vertices && e.ServerTriangles == e.Triangles && e.ServerTextures == e.Textures;
+
+    static string Csv(string s) => string.IsNullOrEmpty(s) ? "" : "\"" + s.Replace("\"", "\"\"").Replace("\n", " ") + "\"";
+
+    static string ServerResult(Entry e) => !e.ServerLoaded ? "FAILED" : Matches(e) ? "same" : "DIFFERS";
+
     static string Size(Vector3 v) => $"{F(v.x, "0.#")} × {F(v.y, "0.#")} × {F(v.z, "0.#")} m";
 
     static string BuildMarkdown() {
         var sb = new StringBuilder();
-        sb.AppendLine($"# Model upload test – {DateTime.Now:yyyy-MM-dd HH:mm} – commit {Commit}");
+        bool server = _entries.Any(e => e.ServerTested);
+        sb.AppendLine($"# Model upload test – {DateTime.Now:yyyy-MM-dd HH:mm} – commit {Commit}{(server ? $" – through {ServerUrl}" : "")}");
         sb.AppendLine();
         sb.AppendLine("| Model | Result | Input MB | Prepare s | Build s | Mem +MB | Renderers | Vertices | Triangles | Materials | Textured mats | Textures | Size | Warnings | Errors |");
         sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|");
@@ -244,11 +290,28 @@ public static class ModelUploadReport {
                 $"{F(e.MemoryDeltaMB, "0")} | {e.Renderers} | {e.Vertices:N0} | {e.Triangles:N0} | {e.Materials} | {e.MaterialsWithMainTexture} | " +
                 $"{e.Textures} | {Size(e.BoundsSize)} | {e.Warnings.Count} | {e.Errors.Count} |");
         }
+        if (server) {
+            sb.AppendLine();
+            sb.AppendLine($"## Through the server ({ServerUrl})");
+            sb.AppendLine();
+            sb.AppendLine("Upload: every file, one request at a time (the editor's save). Download: list + all files at once (opening a project). " +
+                "Open = download + build. Model = the model opened from the server compared with the uploaded one.");
+            sb.AppendLine();
+            sb.AppendLine("| Model | Model from server | Files | Upload MB | Upload s | Upload Mbit/s | Download MB | Download s | Download Mbit/s | Build s | Open s | Local build s |");
+            sb.AppendLine("|---|---|---|---|---|---|---|---|---|---|---|---|");
+            foreach (var e in _entries.Where(e => e.ServerTested)) {
+                sb.AppendLine($"| {e.Name} | {ServerResult(e)} | {e.UploadedFiles} → {e.DownloadedFiles} | {F(e.UploadMB, "0.#")} | {F(e.UploadSeconds)} | " +
+                    $"{F(Mbit(e.UploadMB, e.UploadSeconds), "0.#")} | {F(e.DownloadMB, "0.#")} | {F(e.DownloadSeconds)} | {F(Mbit(e.DownloadMB, e.DownloadSeconds), "0.#")} | " +
+                    $"{F(e.ServerBuildSeconds)} | {F(e.OpenSeconds)} | {F(e.BuildSeconds)} |");
+            }
+        }
         foreach (var e in _entries) {
             sb.AppendLine();
             sb.AppendLine($"## {e.Name}");
             sb.AppendLine(e.Notes);
             if (!string.IsNullOrEmpty(e.Failure)) sb.AppendLine($"\n**Failure:** {e.Failure}");
+            if (!string.IsNullOrEmpty(e.ServerFailure)) sb.AppendLine($"\n**Server failure:** {e.ServerFailure}");
+            if (e.ServerProject != null) sb.AppendLine($"\nServer project: {e.ServerProject}{(TestServer.KeepProjects ? " (kept)" : " (deleted)")}");
             sb.AppendLine($"\nFiles: {string.Join(", ", e.InputFiles.Take(12))}{(e.InputFiles.Count > 12 ? $" … (+{e.InputFiles.Count - 12})" : "")}");
             foreach (string shot in e.Screenshots) sb.AppendLine($"\n![{shot}]({Uri.EscapeDataString(shot)})");
             foreach (string err in e.Errors.Take(20)) sb.AppendLine($"- ERROR: {err}");
@@ -285,7 +348,9 @@ details { margin-top:8px; } summary { cursor:pointer; color:var(--muted); }
 pre { white-space:pre-wrap; word-break:break-word; font-size:12px; background:var(--bg); padding:8px; border-radius:6px; }
 ");
         sb.AppendLine("</style></head><body><main>");
-        sb.AppendLine($"<h1>Model upload test</h1><p class=\"sub\">{DateTime.Now:yyyy-MM-dd HH:mm} · commit {H(Commit)} · {_entries.Count} models · {_entries.Count(e => e.Loaded)} loaded</p>");
+        bool server = _entries.Any(e => e.ServerTested);
+        sb.AppendLine($"<h1>Model upload test</h1><p class=\"sub\">{DateTime.Now:yyyy-MM-dd HH:mm} · commit {H(Commit)} · {_entries.Count} models · {_entries.Count(e => e.Loaded)} loaded" +
+            (server ? $" · through {H(ServerUrl)}: {_entries.Count(Matches)} of {_entries.Count(e => e.ServerTested)} came back the same" : "") + "</p>");
 
         sb.AppendLine("<div class=\"table-wrap\"><table><tr><th>Model</th><th>Result</th><th>Input MB</th><th>Prepare s</th><th>Build s</th><th>Mem +MB</th>" +
             "<th>Renderers</th><th>Vertices</th><th>Triangles</th><th>Materials</th><th>Textured mats</th><th>Textures</th><th>Warnings</th><th>Errors</th></tr>");
@@ -297,10 +362,27 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; background:va
         }
         sb.AppendLine("</table></div>");
 
+        if (server) {
+            sb.AppendLine($"<h2>Through the server ({H(ServerUrl)})</h2><p class=\"sub\">Upload: every file, one request at a time (the editor's save). " +
+                "Download: list + all files at once (opening a project). Open = download + build. " +
+                "Model from server: the model opened from the server compared with the uploaded one.</p>");
+            sb.AppendLine("<div class=\"table-wrap\"><table><tr><th>Model</th><th>Model from server</th><th>Files</th><th>Upload MB</th><th>Upload s</th><th>Upload Mbit/s</th>" +
+                "<th>Download MB</th><th>Download s</th><th>Download Mbit/s</th><th>Build s</th><th>Open s</th><th>Local build s</th></tr>");
+            foreach (var e in _entries.Where(e => e.ServerTested)) {
+                string result = ServerResult(e);
+                sb.AppendLine($"<tr><td><a href=\"#{Sanitize(e.Name)}\">{H(e.Name)}</a></td><td class=\"{(result == "same" ? "ok" : "bad")}\">{result.ToLowerInvariant()}</td>" +
+                    $"<td>{e.UploadedFiles} → {e.DownloadedFiles}</td><td>{F(e.UploadMB, "0.#")}</td><td>{F(e.UploadSeconds)}</td><td>{F(Mbit(e.UploadMB, e.UploadSeconds), "0.#")}</td>" +
+                    $"<td>{F(e.DownloadMB, "0.#")}</td><td>{F(e.DownloadSeconds)}</td><td>{F(Mbit(e.DownloadMB, e.DownloadSeconds), "0.#")}</td>" +
+                    $"<td>{F(e.ServerBuildSeconds)}</td><td><b>{F(e.OpenSeconds)}</b></td><td>{F(e.BuildSeconds)}</td></tr>");
+            }
+            sb.AppendLine("</table></div>");
+        }
+
         foreach (var e in _entries) {
             sb.AppendLine($"<section id=\"{Sanitize(e.Name)}\"><h2>{H(e.Name)} <span class=\"{(e.Loaded ? "ok" : "bad")}\">{(e.Loaded ? "loaded" : "failed")}</span></h2>");
             sb.AppendLine($"<p class=\"notes\">{H(e.Notes)}</p>");
             if (!string.IsNullOrEmpty(e.Failure)) sb.AppendLine($"<p class=\"bad\">{H(e.Failure)}</p>");
+            if (!string.IsNullOrEmpty(e.ServerFailure)) sb.AppendLine($"<p class=\"bad\">Server: {H(e.ServerFailure)}</p>");
             if (e.Screenshots.Count > 0) {
                 sb.AppendLine("<div class=\"shots\">");
                 foreach (string shot in e.Screenshots) sb.AppendLine($"<a href=\"{H(Uri.EscapeDataString(shot))}\"><img loading=\"lazy\" src=\"{H(Uri.EscapeDataString(shot))}\" alt=\"{H(shot)}\"></a>");
@@ -308,7 +390,10 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; background:va
             }
             sb.AppendLine("<div class=\"stats\">" +
                 $"<span>size <b>{H(Size(e.BoundsSize))}</b></span><span>meshes <b>{e.Meshes:N0}</b></span><span>submeshes <b>{e.SubMeshes:N0}</b></span>" +
-                $"<span>input <b>{e.InputFiles.Count} files, {F(e.InputMB, "0.#")} MB</b></span></div>");
+                $"<span>input <b>{e.InputFiles.Count} files, {F(e.InputMB, "0.#")} MB</b></span>" +
+                (e.ServerTested ? $"<span>server project <b>{H(e.ServerProject ?? "–")}</b></span>" +
+                    $"<span>from server <b>{e.ServerVertices:N0} vertices, {e.ServerTriangles:N0} triangles, {e.ServerTextures} textures</b></span>" : "") +
+                "</div>");
             sb.AppendLine($"<details><summary>Files ({e.InputFiles.Count})</summary><pre>{H(string.Join("\n", e.InputFiles))}</pre></details>");
             if (e.TextureNames.Count > 0)
                 sb.AppendLine($"<details><summary>Textures on materials ({e.TextureNames.Count})</summary><pre>{H(string.Join("\n", e.TextureNames))}</pre></details>");
@@ -322,7 +407,7 @@ pre { white-space:pre-wrap; word-break:break-word; font-size:12px; background:va
         return sb.ToString();
     }
 
-    static string Sanitize(string name) {
+    public static string Sanitize(string name) {
         var sb = new StringBuilder();
         foreach (char c in name) sb.Append(char.IsLetterOrDigit(c) || c == '_' || c == '-' ? c : '_');
         return sb.ToString();
