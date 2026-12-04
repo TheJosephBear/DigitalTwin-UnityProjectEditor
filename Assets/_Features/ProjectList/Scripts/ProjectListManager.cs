@@ -72,7 +72,11 @@ public class ProjectListManager: Singleton<ProjectListManager> {
 
             ServerCommunicationManager.Instance.CreateProject(newProjectName, id, (success, response) => {
                 if (!success) {
-                    PopUp.Instance.ShowPopUpWindow("Vytvoření projektu selhalo: " + response);
+                    // The names are shared by all accounts, so the name can be taken by someone else's project
+                    if (response != null && response.Contains("409"))
+                        PopUp.Instance.ShowPopUpWindow($"Projekt s názvem „{newProjectName}“ už existuje. Zvolte prosím jiný název.");
+                    else
+                        PopUp.Instance.ShowPopUpWindow("Vytvoření projektu selhalo: " + response);
                 }
 
                 OnProjectCreated(id);
