@@ -62,10 +62,7 @@ public class ProjectListManager: Singleton<ProjectListManager> {
     public void CreateNewProject() {
         PopUp.Instance.AskForInput("Název projektu", (userInput) => {
             if (userInput == null) return; // Cancelled (button or ESC)
-            if (string.IsNullOrWhiteSpace(userInput)) {
-                PopUp.Instance.ShowPopUpWindow("Název projektu nesmí být prázdný.");
-                return;
-            }
+            if (!CheckProjectName(userInput)) return;
 
             string newProjectName = UniqueNameEnsure(userInput.Trim());
             string id = System.Guid.NewGuid().ToString();
@@ -104,10 +101,7 @@ public class ProjectListManager: Singleton<ProjectListManager> {
 
     public void RenameProject(ProjectMetadata projectMetadata, string text) {
         if (text == null) return; // Cancelled (button or ESC)
-        if (string.IsNullOrWhiteSpace(text)) {
-            PopUp.Instance.ShowPopUpWindow("Název projektu nesmí být prázdný.");
-            return;
-        }
+        if (!CheckProjectName(text)) return;
 
         ServerCommunicationManager.Instance.EditProjectName(projectMetadata.projectName, text.Trim(), (success, response) => {
             if (!success) {
@@ -122,6 +116,12 @@ public class ProjectListManager: Singleton<ProjectListManager> {
         oldName = oldName?.Trim();
         newName = newName?.Trim();
         description = description?.Trim();
+
+        // Only a changed name is checked, so an older project whose name has : * ? " < > | can still be edited
+        if (newName != oldName && !CheckProjectName(newName)) {
+            onCompleted?.Invoke(false);
+            return;
+        }
 
         ServerCommunicationManager.Instance.EditProject(oldName, newName, description, imageID, (success, response) => {
             if (!success) {
@@ -207,6 +207,38 @@ public class ProjectListManager: Singleton<ProjectListManager> {
     }
 
     #endregion
+
+    // A project name is also its folder name on the server. The server refuses '/', '\' and the names '.' and '..';
+    // the edit dialog's save also drops : * ? " < > | from the folder name, so the folder wouldn't match the name
+    const string ForbiddenNameChars = "/\\:*?\"<>|";
+
+    /// <summary>
+    /// Checks a project name before it's sent to the server. Returns null if it's fine, otherwise what to tell the user.
+    /// </summary>
+    public static string GetProjectNameError(string name) {
+        string trimmed = name?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return "Název projektu nesmí být prázdný.";
+        if (trimmed == "." || trimmed == "..") return "Název projektu nemůže být jen tečka nebo dvě tečky.";
+
+        string forbidden = new string(trimmed.Where(c => ForbiddenNameChars.IndexOf(c) >= 0).Distinct().ToArray());
+        if (forbidden.Length > 0)
+            return $"Název projektu nesmí obsahovat {(forbidden.Length == 1 ? "znak" : "znaky")} {string.Join(" ", forbidden.ToCharArray())} " +
+                "(nepovolené jsou / \\ : * ? \" < > |).";
+        if (trimmed.Any(char.IsControl)) return "Název projektu nesmí obsahovat řídicí znaky.";
+        // The server allows 200 bytes, a Czech letter takes two
+        if (System.Text.Encoding.UTF8.GetByteCount(trimmed) > 200) return "Název projektu je příliš dlouhý.";
+        return null;
+    }
+
+    /// <summary>
+    /// Shows the name error, if there is one. Returns true when the name can be sent.
+    /// </summary>
+    static bool CheckProjectName(string name) {
+        string error = GetProjectNameError(name);
+        if (error == null) return true;
+        PopUp.Instance.ShowPopUpWindow(error);
+        return false;
+    }
 
     /// <summary>
     /// Appends " (n)" to the name until no existing project uses it.

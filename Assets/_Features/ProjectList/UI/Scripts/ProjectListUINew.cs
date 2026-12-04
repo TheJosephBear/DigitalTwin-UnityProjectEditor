@@ -236,6 +236,14 @@ public class ProjectListUINew : MonoBehaviour {
         string projectID = _projectInModal.projectId;
         string oldName = _projectInModal.projectName;
         string newName = EditingNameInput.text.Trim();
+
+        // Checked before anything is sent, so the dialog stays open with the picked image and the text as typed
+        string nameError = newName == oldName ? null : ProjectListManager.GetProjectNameError(newName);
+        if (nameError != null) {
+            PopUp.Instance.ShowPopUpWindow(nameError);
+            return;
+        }
+
         PendingPreviewImage preview = _pendingPreview;
         _pendingPreview = null;
 
