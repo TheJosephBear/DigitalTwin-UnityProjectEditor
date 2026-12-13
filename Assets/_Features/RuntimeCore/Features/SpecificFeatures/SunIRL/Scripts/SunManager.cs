@@ -14,8 +14,16 @@ public class SunManager: Singleton<SunManager> {
     private GameObject _uiInstance;
     private SunIRLUI _uiScript;
 
+    // Sun time shown while the project is placed on the geo map, so the model is lit and the map readable
+    private const int GeoMapHour = 13;
+    private const int GeoMapMinute = 0;
+
     private bool _useCurrentTime;
     private Coroutine _liveTimeRoutine;
+
+    // While on the geo map the sun shows GeoMapHour; the project's own time is kept here and restored afterwards
+    private bool _geoMapTimeActive;
+    private DateTime _timeBeforeGeoMap;
 
     protected override void Awake() {
         base.Awake();
@@ -109,7 +117,8 @@ public class SunManager: Singleton<SunManager> {
     public void SetUseCurrentTime(bool useCurrentTime) {
         _useCurrentTime = useCurrentTime;
 
-        if (useCurrentTime) {
+        // On the geo map the sun stays at GeoMapHour; the live clock takes over once the map is left
+        if (useCurrentTime && !_geoMapTimeActive) {
             ApplyCurrentTime();
             if (_liveTimeRoutine == null && isActiveAndEnabled)
                 _liveTimeRoutine = StartCoroutine(LiveTimeCoroutine());
@@ -135,7 +144,7 @@ public class SunManager: Singleton<SunManager> {
     }
 
     private void ApplyCurrentTime() {
-        if (_sunIRL == null) return;
+        if (_sunIRL == null || _geoMapTimeActive) return;
 
         DateTime now = _sunIRL.GetCurrentLocalTime();
         _sunIRL.SetDate(now);
@@ -144,13 +153,55 @@ public class SunManager: Singleton<SunManager> {
 
     #endregion
 
+    #region Geo Map Time
+
+    /// <summary>
+    /// Entering the geo map: the sun moves to GeoMapHour on the project's date, so the model is lit
+    /// and the map can be seen. The project's own time (and the sun UI) stay untouched.
+    /// </summary>
+    public void BeginGeoMapTime() {
+        if (_sunIRL == null || _geoMapTimeActive) return;
+
+        _timeBeforeGeoMap = _sunIRL.GetDateTime();
+        _geoMapTimeActive = true;
+        StopLiveTime();
+        _sunIRL.SetDate(_timeBeforeGeoMap.Date.AddHours(GeoMapHour).AddMinutes(GeoMapMinute));
+    }
+
+    /// <summary>Leaving the geo map: the project's own time comes back (or the live clock, if it was on).</summary>
+    public void EndGeoMapTime() {
+        if (!_geoMapTimeActive) return;
+        _geoMapTimeActive = false;
+        if (_sunIRL == null) return;
+
+        if (_useCurrentTime) {
+            SetUseCurrentTime(true);
+        } else {
+            _sunIRL.SetDate(_timeBeforeGeoMap);
+        }
+    }
+
+    #endregion
+
     public SerializableSun Serialize() {
         SerializableSun serializedSun = _sunIRL.Serialize();
         serializedSun.useCurrentTime = _useCurrentTime;
+
+        // Saved while on the geo map (e.g. save and exit from there): keep the project's own time, not GeoMapHour
+        if (_geoMapTimeActive) {
+            serializedSun.year = _timeBeforeGeoMap.Year;
+            serializedSun.month = _timeBeforeGeoMap.Month;
+            serializedSun.day = _timeBeforeGeoMap.Day;
+            serializedSun.hour = _timeBeforeGeoMap.Hour;
+            serializedSun.minute = _timeBeforeGeoMap.Minute;
+        }
         return serializedSun;
     }
 
     public void Deserialize(SerializableSun serializedSun, Vector2 geoCoordinates) {
+        // A newly opened project brings its own time; nothing from a previous geo map visit is restored over it
+        _geoMapTimeActive = false;
+
         // A project that never saved its sun (freshly created, or saved before the sun existed) comes back
         // as null or zeroed by JsonUtility; start it at the moment it was opened, i.e. its creation time.
         bool isFreshProject = serializedSun == null || serializedSun.year == 0;
