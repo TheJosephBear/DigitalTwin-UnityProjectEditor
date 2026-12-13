@@ -123,9 +123,9 @@ MonoBehaviour:
     RUR \u2013 Region univerzit\u011B, univerzita regionu (reg. \u010D. CZ.10.02.01/00/22_002/0000210).
     Ofici\xE1ln\xED str\xE1nky projektu \u2013"
   shortText: "Projekt RUR \xB7"
-  url: https://www.rur.ujep.cz
+  url: https://rur.ujep.cz/
   linkText: www.rur.ujep.cz
-  linkColor: {r: 0.41568628, g: 0.34509805, b: 0.654902, a: 1}
+  linkColor: {r: 0.043137256, g: 0.34117648, b: 0.8156863, a: 1}
   maxWidthShare: 0.6
   unfoldedTextWidth: 300
 --- !u!1 &5405941563743362927
@@ -197,7 +197,7 @@ MonoBehaviour:
       m_Calls: []
   m_text: "Platforma Digital Twin UJEP je vytv\xE1\u0159ena v r\xE1mci projektu RUR
     \u2013 Region univerzit\u011B, univerzita regionu (reg. \u010D. CZ.10.02.01/00/22_002/0000210).
-    Ofici\xE1ln\xED str\xE1nky projektu \u2013 <link=\"https://www.rur.ujep.cz\"><color=#6A58A7>www.rur.ujep.cz</color></link>"
+    Ofici\xE1ln\xED str\xE1nky projektu \u2013 <link=\"https://rur.ujep.cz/\"><color=#0B57D0>www.rur.ujep.cz</color></link>"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
   m_sharedMaterial: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}

@@ -24,9 +24,9 @@ public class ProjectAttributionBar: MonoBehaviour {
     [SerializeField] private string fullText = "Platforma Digital Twin UJEP je vytvářena v rámci projektu RUR – Region univerzitě, univerzita regionu (reg. č. CZ.10.02.01/00/22_002/0000210). Oficiální stránky projektu –";
     [Tooltip("Shown instead of the full text when the strip is folded. The link follows it.")]
     [SerializeField] private string shortText = "Projekt RUR ·";
-    [SerializeField] private string url = "https://www.rur.ujep.cz";
+    [SerializeField] private string url = "https://rur.ujep.cz/";
     [SerializeField] private string linkText = "www.rur.ujep.cz";
-    [SerializeField] private Color linkColor = new Color32(0x6A, 0x58, 0xA7, 0xFF);
+    [SerializeField] private Color linkColor = new Color32(0x0B, 0x57, 0xD0, 0xFF);
 
     [Header("Folding")]
     [Tooltip("The strip folds when the full text would be wider than this share of the screen. " +

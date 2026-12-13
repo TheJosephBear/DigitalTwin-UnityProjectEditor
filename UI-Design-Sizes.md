@@ -28,7 +28,7 @@ pixels = units × (product of localScale from the element up to the canvas) × c
 
 Everything that floats over the 3D scene keeps **24 px** from the screen edges (M3's margin for large windows). That covers:
 
-- **Top-left:** the logo badge: the UJEP and RUR logos side by side with a 1 px divider, ≈ 95×30 px (`UJEP logo` in ViewerHUD and EditorHUD). Hovering it shows the tooltip "Platforma Digital Twin".
+- **Top-left:** the logo badge: the UJEP and RUR logos side by side with a 1 px divider on a white plate (80 % opaque, corners rounded ≈ 5.5 px), ≈ 95×30 px (`UJEP logo` in ViewerHUD and EditorHUD). Hovering it shows the tooltip "Platforma Digital Twin".
 - **Top-right:** the PerformanceTracker toggle and the FPS panel.
 - **Left:** the camera column.
 - **Right:** the HUD column.
