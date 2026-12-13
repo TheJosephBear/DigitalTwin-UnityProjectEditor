@@ -6,6 +6,11 @@ public class ScreenshotManager: Singleton<ScreenshotManager> {
 
     [Header("Settings")]
     public Texture2D watermarkTexture;
+    [Tooltip("Watermark height as a share of the screenshot height, so it covers the same part of the picture " +
+             "on any screen. It is never drawn larger than the texture itself.")]
+    [Range(0.02f, 0.2f)] public float watermarkHeightShare = 0.04f;
+    [Tooltip("Gap between the watermark and the right and bottom edges, as a share of the screenshot height")]
+    [Range(0f, 0.1f)] public float watermarkMarginShare = 0.015f;
     public LayerMask uiLayerMask;
 
     [DllImport("__Internal")]
@@ -64,25 +69,39 @@ public class ScreenshotManager: Singleton<ScreenshotManager> {
 #endif
     }
 
+    // Draws the watermark in the bottom-right corner, scaled to the screenshot's height (see watermarkHeightShare).
     private void ApplyWatermark(Texture2D background, Texture2D watermark) {
-        // Example: Draw watermark in bottom-right corner
-        int startX = background.width - watermark.width - 20; // 20px padding
-        int startY = 20; // 20px padding from bottom
+        float scale = Mathf.Min(1f, background.height * watermarkHeightShare / watermark.height);
+        int width = Mathf.Max(1, Mathf.RoundToInt(watermark.width * scale));
+        int height = Mathf.Max(1, Mathf.RoundToInt(watermark.height * scale));
+        int margin = Mathf.RoundToInt(background.height * watermarkMarginShare);
+        int startX = background.width - width - margin;
+        int startY = margin;
 
-        for (int x = 0; x < watermark.width; x++) {
-            for (int y = 0; y < watermark.height; y++) {
-                Color watermarkPixel = watermark.GetPixel(x, y);
-                if (watermarkPixel.a > 0) // Blend non-transparent pixels
-                {
-                    int targetX = startX + x;
-                    int targetY = startY + y;
+        // When shrinking, average several samples per pixel so the thin logo stripes don't alias
+        int samples = Mathf.Clamp(Mathf.CeilToInt(1f / scale), 1, 4);
 
-                    if (targetX >= 0 && targetX < background.width && targetY >= 0 && targetY < background.height) {
-                        Color backgroundPixel = background.GetPixel(targetX, targetY);
-                        Color blendedPixel = Color.Lerp(backgroundPixel, watermarkPixel, watermarkPixel.a);
-                        background.SetPixel(targetX, targetY, blendedPixel);
+        for (int x = 0; x < width; x++) {
+            int targetX = startX + x;
+            if (targetX < 0 || targetX >= background.width) continue;
+
+            for (int y = 0; y < height; y++) {
+                int targetY = startY + y;
+                if (targetY < 0 || targetY >= background.height) continue;
+
+                Color sum = Color.clear;
+                for (int sx = 0; sx < samples; sx++) {
+                    for (int sy = 0; sy < samples; sy++) {
+                        float u = (x + (sx + 0.5f) / samples) / width;
+                        float v = (y + (sy + 0.5f) / samples) / height;
+                        sum += watermark.GetPixelBilinear(u, v);
                     }
                 }
+                Color watermarkPixel = sum / (samples * samples);
+                if (watermarkPixel.a <= 0f) continue;
+
+                Color backgroundPixel = background.GetPixel(targetX, targetY);
+                background.SetPixel(targetX, targetY, Color.Lerp(backgroundPixel, watermarkPixel, watermarkPixel.a));
             }
         }
     }

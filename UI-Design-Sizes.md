@@ -28,12 +28,14 @@ pixels = units × (product of localScale from the element up to the canvas) × c
 
 Everything that floats over the 3D scene keeps **24 px** from the screen edges (M3's margin for large windows). That covers:
 
-- **Top-left:** the UJEP logo.
+- **Top-left:** the logo badge: the UJEP and RUR logos side by side with a 1 px divider, ≈ 95×30 px (`UJEP logo` in ViewerHUD and EditorHUD). Hovering it shows the tooltip "Platforma Digital Twin".
 - **Top-right:** the PerformanceTracker toggle and the FPS panel.
 - **Left:** the camera column.
 - **Right:** the HUD column.
 - **Bottom-left:** the sun button.
 - **Bottom-right:** the "Viditelnost pinů" and "Kolize kamery" toggles. They share one center line, so the wider label sets the 24 px.
+
+The one exception is the **RUR project strip** (`ProjectAttributionBar` prefab, in the Utilities scene, so it is on every screen): it sits flush in the bottom-right corner like a map attribution, text only, **19 px** tall at 1080p, with only its top-left corner rounded (6.75 px). Its canvas (1000×800, sorting order 20) is above the HUDs and below modals, tooltips and the loading screen. With its full text it is ≈ 1055 px wide at 1080p; when that would take more than 60 % of the screen width (4:3 windows, the 800×600 embed iframe), it folds to "Projekt RUR · www.rur.ujep.cz" and an (i) button that unfolds the whole text. Bottom-anchored UI keeps the 24 px margin, so it clears the strip by 5 px.
 
 On the geolocalization screen, the search bar, exit button, top-right buttons and lock toggle also sit at 24 px. The margin is measured to what's drawn (button, text), not to wider empty boxes.
 
