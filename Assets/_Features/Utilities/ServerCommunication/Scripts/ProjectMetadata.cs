@@ -17,6 +17,8 @@ public class ProjectMetadata {
     public string owner;
     public bool hasSurvey;
     public int respondentCount;
+    public int visitCount;          // Viewer openings, refreshes included
+    public int uniqueVisitorCount;  // Browsers that opened the viewer (per-project PlayerPrefs flag)
 
     /// <summary>
     /// Returns formatted Czech string for respondent count:

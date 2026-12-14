@@ -14,6 +14,9 @@ public class ProjectListItem : MonoBehaviour {
     public TextMeshProUGUI SurveyRespondentsText;
     public GameObject SurveyBadge;
 
+    [Header("Viewer visits UI (Assign in Prefab)")]
+    public TextMeshProUGUI VisitsText;
+
     public void Initialize(ProjectMetadata project, ProjectListUINew UIScript, Texture2D preview) {
         _projectListUI = UIScript;
         ProjectMetadata = project;
@@ -21,6 +24,7 @@ public class ProjectListItem : MonoBehaviour {
         SetPreview(preview);
 
         UpdateSurveyUI();
+        UpdateVisitsUI();
     }
 
     public void SetPreview(Texture2D preview) {
@@ -69,6 +73,12 @@ public class ProjectListItem : MonoBehaviour {
                 SurveyRespondentsText.text = "";
             }
         }
+    }
+
+    private void UpdateVisitsUI() {
+        if (ProjectMetadata == null || VisitsText == null) return;
+        // Compact badge with an eye icon: all viewer openings · unique visitors
+        VisitsText.text = $"{ProjectMetadata.visitCount} · {ProjectMetadata.uniqueVisitorCount} unik.";
     }
 
     public void OnClick() {

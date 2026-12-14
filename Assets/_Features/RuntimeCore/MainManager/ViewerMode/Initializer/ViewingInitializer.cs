@@ -63,6 +63,8 @@ public class ViewingInitializer : MonoBehaviour, Iinitializer {
             yield break; // Stops coroutine safely
         }
 
+        RecordVisit(projectName);
+
         // UIManager.Instance.ShowUI(UIType.ViewerHUD);
         yield return Serializer.DeserializeProjectCoroutine(ProjectManager.Instance.SelectedProject);
         MemoryLogger.Log("After viewer project deserialization");
@@ -82,6 +84,20 @@ public class ViewingInitializer : MonoBehaviour, Iinitializer {
 
             HUDUI.DisableUnneededButtons();
             UIManager.Instance.HideUI(UIType.LoadingScreen);
+        });
+    }
+
+    const string VisitedPrefsKeyPrefix = "ViewerVisited_";
+
+    // Counts this opening on the server; the first one from this browser also counts as a unique visitor.
+    // Not awaited, so loading doesn't wait for it.
+    static void RecordVisit(string projectName) {
+        string key = VisitedPrefsKeyPrefix + projectName;
+        bool firstVisit = PlayerPrefs.GetInt(key, 0) == 0;
+        ServerCommunicationManager.Instance.StartViewerVisitUpload(projectName, firstVisit, (success, _) => {
+            if (!success || !firstVisit) return;
+            PlayerPrefs.SetInt(key, 1);
+            PlayerPrefs.Save(); // WebGL: flush to IndexedDB immediately, otherwise it may be lost on refresh
         });
     }
 

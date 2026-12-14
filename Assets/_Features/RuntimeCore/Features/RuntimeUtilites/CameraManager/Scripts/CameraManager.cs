@@ -32,10 +32,6 @@ public class CameraManager: Singleton<CameraManager> {
     [Tooltip("RTG multiplies pan/zoom by the camera's distance to its focus point, kept this far in front of the camera so the speed is the same everywhere (350 = what the editor had at its initial view)")]
     public float SpeedReferenceDistance = 350f;
 
-    [Header("Viewer")]
-    [Tooltip("Degrees per mouse axis unit when rotating with a left click drag in the viewer")]
-    public float LeftDragLookSensitivity = 3f;
-
     [Header("Rise until visible")]
     [Tooltip("[min, max] units per second the camera rises at when a clicked pin is hidden behind geometry. Starts at min and speeds up to max over RiseRampTime")]
     [MinMaxSlider(0f, 200f)]
@@ -149,8 +145,8 @@ public class CameraManager: Singleton<CameraManager> {
     }
 
     /// <summary>
-    /// Viewer only: rotating with a left click drag, like Google Street View - the view follows the cursor as if dragging it.
-    /// Easier on a touchpad than holding the right button.
+    /// Viewer only: rotating with a left click drag, the same way as holding the right button.
+    /// Easier on a touchpad.
     /// </summary>
     void LeftDragLook() {
         // Only drags that start in the scene, not on the UI
@@ -163,12 +159,18 @@ public class CameraManager: Singleton<CameraManager> {
         }
         if (!_isLeftDragLooking) return;
 
-        float mouseX = Input.GetAxis("Mouse X");
-        float mouseY = Input.GetAxis("Mouse Y");
+        float mouseX = RTG.RTInput.MouseAxisX();
+        float mouseY = RTG.RTInput.MouseAxisY();
         if (mouseX == 0f && mouseY == 0f) return;
 
-        // Opposite of the right click look: dragging right turns the view left, dragging up tilts it down
-        GizmoManager.Instance.RTFocusCameraScript.LookAround(mouseY * LeftDragLookSensitivity, -mouseX * LeftDragLookSensitivity);
+        // Same as RTG's right click look (RTFocusCamera.CalculateLookAroundRotation), using its sensitivity and invert settings
+        var focusCamera = GizmoManager.Instance.RTFocusCameraScript;
+        var settings = focusCamera.LookAroundSettings;
+        float pitch = -mouseY * settings.Sensitivity;
+        if (settings.InvertY) pitch *= -1f;
+        float yaw = mouseX * settings.Sensitivity;
+        if (settings.InvertX) yaw *= -1f;
+        focusCamera.LookAround(pitch, yaw);
     }
 
     // LateUpdate guarantees we enforce bounds AFTER the external script moves the camera

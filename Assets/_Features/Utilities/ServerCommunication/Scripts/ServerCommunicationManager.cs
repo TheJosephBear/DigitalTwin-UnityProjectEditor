@@ -184,6 +184,17 @@ public class ServerCommunicationManager : Singleton<ServerCommunicationManager> 
         StartCoroutine(PostRequest(url, formData, callback));
     }
 
+    // Count one opening of the project's viewer; the server ignores the owner's own visits
+    public void StartViewerVisitUpload(string projectName, bool firstVisit, System.Action<bool, string> callback = null) {
+        string url = $"{serverUrl}/record_viewer_visit";
+        Dictionary<string, string> formData = new Dictionary<string, string>
+        {
+            { "project_name", projectName },
+            { "first_visit", firstVisit ? "true" : "false" }
+        };
+        StartCoroutine(PostRequest(url, formData, callback));
+    }
+
     // Download all survey responses for a project
     public void StartSurveyResponsesDownload(string projectName, System.Action<bool, string> callback) {
         string url = $"{serverUrl}/download_survey_responses?project_name={UnityWebRequest.EscapeURL(projectName)}";
