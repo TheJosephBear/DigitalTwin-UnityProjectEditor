@@ -12,10 +12,13 @@ public class GeolocalizationState : StateBase {
         ViewManager.Instance.ToggleViewPointUI(false);
         CameraManager.Instance.ToggleVcamVisbility(false);
         TogglePinUIs(false);
+        // Fixed midday sun, so the model is lit and the map can be seen whatever time the project is set to
+        SunManager.Instance?.BeginGeoMapTime();
     }
 
     public override void Exit() {
         TogglePinUIs(true);
+        SunManager.Instance?.EndGeoMapTime();
     }
 
     // The pin list and an open pin's context UI (the context UI comes back only when a pin is still being edited)
