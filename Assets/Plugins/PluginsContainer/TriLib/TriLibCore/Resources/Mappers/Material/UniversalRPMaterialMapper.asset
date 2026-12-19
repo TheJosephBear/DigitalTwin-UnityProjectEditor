@@ -15,10 +15,10 @@ MonoBehaviour:
   CheckingOrder: 0
   DisableAlpha: 0
   _compatibleSetups: -1
-  _convertMaterialTextures: 0
+  _convertMaterialTextures: 1
   _cutoutMaterialPreset: {fileID: 2100000, guid: 0ab521f21a89b9a47aec5e34a2044470,
     type: 2}
-  _cutoutNoMetallicMaterialPreset: {fileID: 2100000, guid: 0ab521f21a89b9a47aec5e34a2044470,
+  _cutoutNoMetallicMaterialPreset: {fileID: 2100000, guid: b280474b09cb80b4982b9ac72ede2b9d,
     type: 2}
   _extractMetallicAndSmoothness: 0
   _isCompatible: 1
@@ -45,15 +45,15 @@ MonoBehaviour:
   - 
   - 
   _materialPreset: {fileID: 2100000, guid: b148dd25144d64249898580be29f1e1a, type: 2}
-  _noMetallicMaterialPreset: {fileID: 2100000, guid: b148dd25144d64249898580be29f1e1a,
+  _noMetallicMaterialPreset: {fileID: 2100000, guid: 57a3ea070adff5045bfbb27edd60c102,
     type: 2}
   _transparentComposeMaterialPreset: {fileID: 2100000, guid: 0ab521f21a89b9a47aec5e34a2044470,
     type: 2}
-  _transparentComposeNoMetallicMaterialPreset: {fileID: 2100000, guid: 0ab521f21a89b9a47aec5e34a2044470,
+  _transparentComposeNoMetallicMaterialPreset: {fileID: 2100000, guid: b280474b09cb80b4982b9ac72ede2b9d,
     type: 2}
   _transparentMaterialPreset: {fileID: 2100000, guid: c32f247d3a280b041bc481f2052f6c06,
     type: 2}
-  _transparentNoMetallicMaterialPreset: {fileID: 2100000, guid: c32f247d3a280b041bc481f2052f6c06,
+  _transparentNoMetallicMaterialPreset: {fileID: 2100000, guid: 0999889789987ac4cac52163c854ea67,
     type: 2}
   _useShaderVariantCollection: 0
   _values:

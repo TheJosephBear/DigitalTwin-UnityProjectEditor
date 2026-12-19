@@ -10,7 +10,7 @@ namespace TriLibCore.Samples
     /// <summary>
     /// Provides a sample showing how to load the <c>TriLibSample.obj</c> model 
     /// from a specific local path at runtime or in the Unity Editor.  
-    /// This example demonstrates basic usage of <see cref="TriLibCore.General.AssetLoader"/> 
+    /// This example demonstrates basic usage of <see cref="TriLibCore.AssetLoader"/> 
     /// for loading 3D assets from a file.
     /// </summary>
     public class LoadModelFromFileSample : MonoBehaviour

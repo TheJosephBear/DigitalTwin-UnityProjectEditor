@@ -81,7 +81,7 @@ namespace TriLibCore
         /// <returns>
         /// An <see cref="IEnumerator"/> that can be yielded in a Unity coroutine, controlling 
         /// the download process. Once the download completes and loading is triggered, this
-        /// object destroys itself via <see cref="Object.Destroy"/>.
+        /// object destroys itself via <see cref="UnityEngine.Object.Destroy(UnityEngine.Object)"/>.
         /// </returns>
         public IEnumerator DownloadAsset(
             UnityWebRequest unityWebRequest,

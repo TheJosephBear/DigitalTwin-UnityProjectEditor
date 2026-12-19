@@ -9,7 +9,7 @@
         /// <summary>
         /// Returns the Context used in this Action.
         /// </summary>
-        /// <returns></returns>
+        /// <returns>The action result.</returns>
         AssetLoaderContext GetContext();
 
         /// <summary>

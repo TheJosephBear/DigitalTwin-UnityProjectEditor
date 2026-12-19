@@ -61,6 +61,7 @@ namespace TriLibCore.Gltf
         private List<ILight> _lights;
         private List<IMaterial> _materials;
         private Dictionary<int, GltfModel> _models;
+        private readonly HashSet<int> _convertedNodes = new HashSet<int>();
         private bool _quantitized;
         private Dictionary<int, Matrix4x4>[] _skins;
         private Stream _stream;
@@ -113,7 +114,7 @@ namespace TriLibCore.Gltf
             }
             else
             {
-                filename = uri.ToString();
+                filename = Uri.UnescapeDataString(uri.ToString());
                 return null;
             }
         }
@@ -295,9 +296,14 @@ namespace TriLibCore.Gltf
             {
                 return null;
             }
-            var stream = _reader.ReadExternalFile(filename.GetValueAsString(_temporaryString));
+            var externalFilename = Uri.UnescapeDataString(filename.GetValueAsString(_temporaryString));
+            var stream = _reader.ReadExternalFile(externalFilename);
+            if (stream == null)
+            {
+                throw new FileNotFoundException($"This glTF model refers to the external file \"{externalFilename}\", which was not found.");
+            }
             _reader.SetupStream(ref stream);
-            return stream == null ? null : new StreamChunk(stream);
+            return new StreamChunk(stream);
         }
         private Vector3 TransformVector(Vector3 vertex)
         {

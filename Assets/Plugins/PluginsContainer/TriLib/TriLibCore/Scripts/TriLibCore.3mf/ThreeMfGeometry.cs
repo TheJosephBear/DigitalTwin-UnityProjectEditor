@@ -1,5 +1,4 @@
-﻿using IxMilia.ThreeMf;
-using TriLibCore.Geometries;
+﻿using TriLibCore.Geometries;
 
 namespace TriLibCore.ThreeMf
 {

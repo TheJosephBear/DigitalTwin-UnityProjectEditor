@@ -12,15 +12,20 @@ namespace TriLibCore.URP.Mappers
     /// </summary>
     [Serializable]
     [CreateAssetMenu(menuName = "TriLib/Mappers/Material/Universal RP Material Mapper", fileName = "UniversalRPMaterialMapper")]
+    [Obsolete("Please use the new AutodeskInteractiveStandardMaterialMapper and glTF2StandardMaterialMapper instead.")]
     public class UniversalRPMaterialMapper : MaterialMapper
     {
-        public override bool ConvertMaterialTextures => false;
+        public override bool ConvertMaterialTextures => true;
         public override Material CutoutMaterialPreset => Resources.Load<Material>("Materials/UniversalRP/Standard/TriLibUniversalRPAlphaCutout");
+        public override Material CutoutMaterialPresetNoMetallicTexture => Resources.Load<Material>("Materials/UniversalRP/Standard/TriLibUniversalRPAlphaCutoutNoMetallicTexture");
         public override bool ExtractMetallicAndSmoothness => false;
         public override Material LoadingMaterial => Resources.Load<Material>("Materials/UniversalRP/TriLibUniversalRPLoading");
         public override Material MaterialPreset => Resources.Load<Material>("Materials/UniversalRP/Standard/TriLibUniversalRP");
+        public override Material MaterialPresetNoMetallicTexture => Resources.Load<Material>("Materials/UniversalRP/Standard/TriLibUniversalRPNoMetallicTexture");
         public override Material TransparentComposeMaterialPreset => Resources.Load<Material>("Materials/UniversalRP/Standard/TriLibUniversalRPAlpha");
+        public override Material TransparentComposeMaterialPresetNoMetallicTexture => Resources.Load<Material>("Materials/UniversalRP/Standard/TriLibUniversalRPAlphaNoMetallicTexture");
         public override Material TransparentMaterialPreset => Resources.Load<Material>("Materials/UniversalRP/Standard/TriLibUniversalRPAlpha");
+        public override Material TransparentMaterialPresetNoMetallicTexture => Resources.Load<Material>("Materials/UniversalRP/Standard/TriLibUniversalRPAlphaNoMetallicTexture");
         public override bool UsesCoroutines => true;
 
         public override string GetDiffuseColorName(MaterialMapperContext materialMapperContext)
@@ -197,11 +202,11 @@ namespace TriLibCore.URP.Mappers
             textureLoadingContext.MaterialMapperContext.VirtualMaterial.SetProperty("_MetallicGlossMap", textureLoadingContext.UnityTexture, GenericMaterialProperty.MetallicMap);
             if (textureLoadingContext.UnityTexture != null)
             {
-                textureLoadingContext.MaterialMapperContext.VirtualMaterial.EnableKeyword("METALLICSPECGLOSSMAP");
+                textureLoadingContext.MaterialMapperContext.VirtualMaterial.EnableKeyword("_METALLICSPECGLOSSMAP");
             }
             else
             {
-                textureLoadingContext.MaterialMapperContext.VirtualMaterial.DisableKeyword("METALLICSPECGLOSSMAP");
+                textureLoadingContext.MaterialMapperContext.VirtualMaterial.DisableKeyword("_METALLICSPECGLOSSMAP");
             }
             yield break;
         }
@@ -257,7 +262,7 @@ namespace TriLibCore.URP.Mappers
             var value = materialMapperContext.Material.GetGenericColorValueMultiplied(GenericMaterialProperty.DiffuseColor, materialMapperContext);
             value.a *= materialMapperContext.Material.GetGenericFloatValueMultiplied(GenericMaterialProperty.AlphaValue);
             materialMapperContext.VirtualMaterial.HasAlpha |= value.a < 1f;
-            materialMapperContext.VirtualMaterial.SetProperty("_BaseColor", materialMapperContext.Context.Options.ApplyGammaCurveToMaterialColors ? value.gamma : value);
+            materialMapperContext.VirtualMaterial.SetProperty("_BaseColor", ConvertMaterialColor(materialMapperContext, value));
             yield break;
         }
 
@@ -283,7 +288,7 @@ namespace TriLibCore.URP.Mappers
         private IEnumerable CheckEmissionColor(MaterialMapperContext materialMapperContext)
         {
             var value = materialMapperContext.Material.GetGenericColorValueMultiplied(GenericMaterialProperty.EmissionColor, materialMapperContext);
-            materialMapperContext.VirtualMaterial.SetProperty("_EmissionColor", materialMapperContext.Context.Options.ApplyGammaCurveToMaterialColors ? value.gamma : value);
+            materialMapperContext.VirtualMaterial.SetProperty("_EmissionColor", ConvertMaterialColor(materialMapperContext, value));
             if (value != Color.black)
             {
                 materialMapperContext.VirtualMaterial.EnableKeyword("_EMISSION");

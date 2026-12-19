@@ -16,7 +16,7 @@ namespace TriLibCore.Mappers
     {
         /// <summary>
         /// Indicates the relative priority of this mapper when multiple <see cref="TextureMapper"/> 
-        /// instances are present in an <see cref="AssetLoaderOptions"/>. Mappers with lower 
+        /// instances are present in an <see cref="AssetLoaderOptions"/>. Mappers with higher 
         /// <c>CheckingOrder</c> values are attempted first.
         /// </summary>
         public int CheckingOrder;

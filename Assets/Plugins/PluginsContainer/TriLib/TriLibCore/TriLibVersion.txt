@@ -1,7 +1,68 @@
+2.6.8b:
+Changelog:
+- Fixed Unity 6 deprecation error.
+
+2.6.8:
+Changelog:
+- Added AI skills.
+- Added StandardMaterialMapperBase, a base class for material mappers using the Standard mapping pipeline.
+- Deprecated UniversalRPMaterialMapper and HDRPMaterialMapper in favor of AutodeskInteractiveStandardMaterialMapper and glTF2StandardMaterialMapper.
+- Default AssetLoaderOptions now prioritize the glTF2 and Autodesk Interactive material mappers.
+- ConvertTexturesAs2D is now disabled by default for runtime loading and always enabled for models imported in the Unity Editor.
+- LoadTexturesAsSRGB now only applies to color textures. Normal, metallic, glossiness, roughness, occlusion and displacement maps are always loaded as linear.
+- LoadTexturesViaWebRequest is now obsolete.
+- Fixed roughness values of untextured FBX PBR materials, which were applied as smoothness.
+- Fixed Maya and 3ds Max Arnold roughness values not being loaded.
+- Fixed StandardMaterialMapper ignoring the smoothness value of materials without a metallic texture.
+- Fixed AutodeskInteractiveStandardMaterialMapper ignoring the roughness value.
+- Fixed Maya, 3ds Max Arnold and 3ds Max Physical emission ignoring the emission weight, and Maya emission and metalness values not being loaded.
+- Fixed Autodesk Interactive materials always being emissive on HDRP.
+- Fixed UniversalRPMaterialMapper ignoring the metallic value of materials without a metallic texture.
+- Fixed HDRPMaterialMapper hiding emission textures on materials with a black emission color.
+- Fixed HDRPMaterialMapper ignoring the metallic and smoothness values of materials without metallic, occlusion or detail mask textures.
+- Fixed an InvalidCastException when multiple materials share a converted texture and ConvertTexturesAs2D is disabled.
+- Fixed glTF textures and buffers with percent-encoded URIs not loading.
+- Fixed texture offset and tiling being ignored by the glTF2 and Autodesk Interactive materials on URP and HDRP.
+- Fixed UniversalRPMaterialMapper using metallic, roughness and occlusion textures without converting them to the Universal Render Pipeline layout.
+- Removed the Shader Graph dependency from the glTF2 material mapper on Built-in Render Pipeline.
+- Sample scenes now use the Input System UI module instead of the legacy input module.
+- Fixed extracted materials and textures issues.
+- Fixed normal map assignment issue when using fast settings.
+- Fixed STL issues.
+- Misc. AssetViewer fixes.
+- Misc. AssetLoader fixes.
+
+2.6.7:
+Changelog:
+- Added TriLibLegacyHumanoid scripts for importing humanoid animations at runtime (Experimental).
+- Added options to extract materials and textures from models imported in the Unity Editor.
+- Updated the AvatarLoader sample with improved controls and a TriLibLegacyHumanoid usage example.
+- Gamma correction is now automatically applied only to formats that store linear colors.
+- Fixed an issue with glTF2 imports in the Unity Editor.
+
+2.6.6:
+Changelog:
+- Major performance and memory usage improvements.
+- Improved PLY malformed file handling.
+- Added 3MF production extension support.
+- Fixed 3MF files with byte order marks not loading.
+- Fixed shared textures not loading correctly across multiple material slots.
+- Fixed glTF2 unsupported required extensions handling.
+- Fixed glTF2 missing external binary file error handling.
+- Fixed glTF2 cyclic node hierarchies causing crashes.
+- Fixed glTF2 spot light inner cone angle, default falloff, and intensity calculation.
+- Fixed spot light inner angle assignment across supported formats.
+- Fixed long animation resampling not respecting cancellation and timeout.
+- Fixed OBJ long numeric values parsing.
+- Fixed unsupported texture render target formats.
+- Reduced unnecessary texture uploads.
+
 2.6.5:
+Changelog:
 - Fixed CustomizableMaterialMapper gloss/rough value assignment.
 
 2.6.4:
+Changelog:
 - Fixed glTF2 parsing issue.
 - Performance fixes.
 

@@ -29,33 +29,31 @@
                 float3 normal : NORMAL;
             };
         
+            sampler2D _BumpMap;
+            float4 _BumpMap_ST;
+
+            float _HasNormalMap;
+
             v2f vert (appdata v)
             {
                 v2f o;
-                o.vertex = UnityObjectToClipPos(v.vertex);        
-                o.uv = v.uv;
-                float3 tangent = normalize(v.tangent.xyz - v.normal * dot(v.normal, v.tangent.xyz));
+                o.vertex = UnityObjectToClipPos(v.vertex);
+                o.uv = TRANSFORM_TEX(v.uv, _BumpMap);
+                float3 tangent = v.tangent.xyz - v.normal * dot(v.normal, v.tangent.xyz);
+                tangent = dot(tangent, tangent) > 1e-8 ? normalize(tangent) : 0;
                 float3 bitangent = cross(v.normal, tangent) * v.tangent.w;
                 o.tbn = float3x3(tangent, bitangent, v.normal);
                 o.normal = v.normal;
                 return o;
             }
 
-            sampler2D _BumpMap;
-            float4 _BumpMap_TexelSize;
-
             float4 frag(v2f i) : SV_Target
             {
-                float3 normal;
-                if (all(_BumpMap_TexelSize.zw <= 16))
+                float3 normal = normalize(i.normal);
+                if (_HasNormalMap > 0.5 && dot(i.tbn[0], i.tbn[0]) > 1e-4)
                 {
-                    normal = i.normal;
-                } 
-                else
-                {
-                    normal = tex2D(_BumpMap, i.uv).xyz;
-                    normal = normal * 2.0 - 1.0;
-                    normal = normalize(mul(normal, i.tbn));
+                    float3 mapped = tex2D(_BumpMap, i.uv).xyz * 2.0 - 1.0;
+                    normal = normalize(mul(mapped, i.tbn));
                 }
                 normal = (normal + 1.0) / 2.0;
                 return float4(normal, 1.0);

@@ -6,7 +6,7 @@ namespace TriLibCore
     /// <summary>
     /// Manages the destruction and cleanup of TriLib-loaded assets (e.g., <see cref="Texture2D"/>,
     /// <see cref="Material"/>, <see cref="Mesh"/>) associated with a particular <see cref="GameObject"/>.
-    /// This component records references to loaded assets in <see cref="Allocations"/> and
+    /// This component records references to loaded assets in <see cref="AllocatedObjects"/> and
     /// destroys them when the <see cref="GameObject"/> is destroyed.
     /// </summary>
     public class AssetUnloader : MonoBehaviour
@@ -15,7 +15,7 @@ namespace TriLibCore
         /// A list of loaded Unity assets (e.g., meshes, materials, textures) for deallocation.
         /// When this component is destroyed, each allocated asset in this list is also destroyed.
         /// </summary>
-        public List<Object> Allocations;
+        public List<AllocatedObject> AllocatedObjects;
 
         /// <summary>
         /// The unique identifier for this <see cref="AssetUnloader"/> instance. Setting this property
@@ -113,7 +113,7 @@ namespace TriLibCore
         /// <summary>
         /// Invoked when the <see cref="GameObject"/> is destroyed. Decrements the usage count
         /// for the associated <see cref="Id"/> in <see cref="AssetUnloaders"/>. If the usage
-        /// count reaches zero, all recorded assets in <see cref="Allocations"/> are destroyed
+        /// count reaches zero, all recorded assets in <see cref="AllocatedObjects"/> are destroyed
         /// before removing the ID from tracking.
         /// </summary>
         private void OnDestroy()
@@ -123,9 +123,9 @@ namespace TriLibCore
                 if (--value <= 0)
                 {
                     // Destroy all recorded assets
-                    for (var i = 0; i < Allocations.Count; i++)
+                    for (var i = 0; i < AllocatedObjects.Count; i++)
                     {
-                        var allocation = Allocations[i];
+                        var allocation = AllocatedObjects[i].Source;
                         if (allocation != null)
                         {
                             Destroy(allocation);

@@ -32,8 +32,16 @@ namespace TriLibCore.Textures
                 texture.ResolvedFilename = FileUtils.FindFile(
                     assetLoaderContext.BasePath,
                     texture.Filename,
-                    assetLoaderContext.Options.SearchTexturesRecursively
+                    assetLoaderContext.Options.SearchTexturesRecursively,
+                    out var ambiguous
                 );
+                if (ambiguous && assetLoaderContext.Options.ShowLoadingWarnings)
+                {
+                    Debug.LogWarning(
+                        $"The texture [{texture.Filename}] could not be found at the location the model refers to and multiple files match its name. " +
+                        $"TriLib picked [{texture.ResolvedFilename}], which may not be the right file."
+                    );
+                }
             }
         }
 
@@ -97,9 +105,8 @@ namespace TriLibCore.Textures
         }
 
         /// <summary>
-        /// Retrieves the texture data stream from the context, either by calling 
-        /// registered ITextureMapper instances, opening a file based 
-        /// on <see cref="ITexture.ResolvedFilename"/>, or using embedded data.
+        /// Retrieves the texture data stream from the context.
+        /// <see cref="AssetLoaderOptions.TextureResolveOrder"/>.
         /// </summary>
         /// <param name="textureLoadingContext">The context holding texture info and streams.</param>
         /// <returns>
@@ -113,35 +120,38 @@ namespace TriLibCore.Textures
             }
 
             // Check if any user-defined texture mappers can handle this texture.
-            if (textureLoadingContext.Context.Options.TextureMappers != null)
+            foreach (var textureMapper in textureLoadingContext.Context.GetSortedTextureMappers())
             {
-                Array.Sort(
-                    textureLoadingContext.Context.Options.TextureMappers,
-                    (a, b) => a.CheckingOrder > b.CheckingOrder ? -1 : 1
-                );
-
-                foreach (var textureMapper in textureLoadingContext.Context.Options.TextureMappers)
+                textureMapper.Map(textureLoadingContext);
+                if (textureLoadingContext.HasValidData)
                 {
-                    textureMapper.Map(textureLoadingContext);
-                    if (textureLoadingContext.HasValidData)
-                    {
-                        break;
-                    }
+                    break;
                 }
             }
 
-            // If no valid data yet, try loading from file.
             if (!textureLoadingContext.HasValidData)
             {
-                if (textureLoadingContext.Texture.ResolvedFilename != null)
+                if (textureLoadingContext.Context.Options.TextureResolveOrder == TextureResolveOrder.EmbeddedDataFirst)
                 {
-                    textureLoadingContext.Stream = File.OpenRead(textureLoadingContext.Texture.ResolvedFilename);
+                    if (textureLoadingContext.HasValidEmbeddedDataStream)
+                    {
+                        textureLoadingContext.Stream = textureLoadingContext.Texture.DataStream;
+                    }
+                    if (!textureLoadingContext.HasValidData && textureLoadingContext.Texture.ResolvedFilename != null)
+                    {
+                        textureLoadingContext.Stream = File.OpenRead(textureLoadingContext.Texture.ResolvedFilename);
+                    }
                 }
-
-                // If still no valid data, consider embedded data streams.
-                if (!textureLoadingContext.HasValidData && textureLoadingContext.HasValidEmbeddedDataStream)
+                else
                 {
-                    textureLoadingContext.Stream = textureLoadingContext.Texture.DataStream;
+                    if (textureLoadingContext.Texture.ResolvedFilename != null)
+                    {
+                        textureLoadingContext.Stream = File.OpenRead(textureLoadingContext.Texture.ResolvedFilename);
+                    }
+                    if (!textureLoadingContext.HasValidData && textureLoadingContext.HasValidEmbeddedDataStream)
+                    {
+                        textureLoadingContext.Stream = textureLoadingContext.Texture.DataStream;
+                    }
                 }
             }
             return textureLoadingContext.HasValidData;
@@ -223,6 +233,10 @@ namespace TriLibCore.Textures
         /// <param name="textureLoadingContext">The context holding stream data and loading options.</param>
         private static void StbLoadFromContext(TextureLoadingContext textureLoadingContext)
         {
+            var sourceStream = textureLoadingContext.Stream;
+
+            var startPosition = sourceStream != null && sourceStream.CanSeek ? sourceStream.Position : -1L;
+
             try
             {
                 // Flip images vertically by default.
@@ -231,10 +245,7 @@ namespace TriLibCore.Textures
                 // If not loading the entire texture at once, only request RGBA from StbImageSharp.
                 if (!textureLoadingContext.Context.Options.LoadTexturesAtOnce)
                 {
-                    var result = ImageResult.FromStream(
-                        textureLoadingContext.Stream,
-                        ColorComponents.RedGreenBlueAlpha
-                    );
+                    var result = ImageResult.FromStream(sourceStream, ColorComponents.RedGreenBlueAlpha);
                     if (result.Data != null)
                     {
                         LoadRawData(textureLoadingContext, result.Data);
@@ -246,7 +257,7 @@ namespace TriLibCore.Textures
                     var colorComp = textureLoadingContext.Context.Options.EnforceAlphaChannelTextures
                         ? ColorComponents.RedGreenBlueAlpha
                         : ColorComponents.Default;
-                    var result = ImageResult.FromStream(textureLoadingContext.Stream, colorComp);
+                    var result = ImageResult.FromStream(sourceStream, colorComp);
                     if (result.Data != null)
                     {
                         CreateAndLoadRawData(
@@ -269,6 +280,19 @@ namespace TriLibCore.Textures
                     Debug.LogWarning(
                         $"Could not load texture [{textureLoadingContext.Texture.Name ?? textureLoadingContext.Texture.Filename ?? "No-name"}]"
                     );
+                }
+            }
+            finally
+            {
+                if (startPosition >= 0)
+                {
+                    try
+                    {
+                        sourceStream.Position = startPosition;
+                    }
+                    catch (Exception)
+                    {
+                    }
                 }
             }
         }

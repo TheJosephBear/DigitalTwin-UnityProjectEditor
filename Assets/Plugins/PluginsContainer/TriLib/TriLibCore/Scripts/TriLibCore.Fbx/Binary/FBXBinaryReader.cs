@@ -161,7 +161,7 @@ namespace TriLibCore.Fbx.Binary
                                     break;
                                 }
                         }
-                        node.Properties.Values.Add(property);
+                        node.Properties.AddValue(property);
                     }
                 }
                 node.Properties.ArrayLength = arrayLength;

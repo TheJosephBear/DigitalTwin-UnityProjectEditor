@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 using TriLibCore.Fbx.Reader;
 using TriLibCore.Utils;
@@ -18,11 +19,57 @@ namespace TriLibCore.Fbx
 
         public int ArrayLength;
 
-        public byte[] Decoded;
-        public MemoryStream DecodedMemoryStream;
-        public BinaryReader DecodedBinaryReader;
+        /// <summary>
+        /// Buffers used only while decoding an array-valued property.
+        /// </summary>
+        public sealed class DecodeBuffers
+        {
+            public byte[] Decoded;
+            public MemoryStream MemoryStream;
+            public BinaryReader BinaryReader;
+        }
 
-        public readonly List<FBXProperty> Values;
+        private DecodeBuffers _decodeBuffers;
+
+        /// <summary>Gets the decode buffers for this property bag.</summary>
+        public DecodeBuffers EnsureDecodeBuffers()
+        {
+            return _decodeBuffers ?? (_decodeBuffers = new DecodeBuffers());
+        }
+
+        private FBXProperty[] _values;
+        private int _valueCount;
+
+        /// <summary>Number of property slots in this bag.</summary>
+        public int ValueCount => _valueCount;
+
+        /// <summary>
+        /// Reads one property slot.
+        /// </summary>
+        private FBXProperty GetValue(int index)
+        {
+            if (_values == null || index < 0 || index >= _valueCount)
+            {
+                throw new ArgumentOutOfRangeException(nameof(index));
+            }
+            return _values[index];
+        }
+
+        /// <summary>Appends a property slot.</summary>
+        public void AddValue(FBXProperty property)
+        {
+            if (_values == null)
+            {
+                _values = new FBXProperty[2];
+            }
+            else if (_valueCount == _values.Length)
+            {
+                var grown = new FBXProperty[_values.Length * 2];
+                Array.Copy(_values, grown, _valueCount);
+                _values = grown;
+            }
+            _values[_valueCount++] = property;
+        }
 
         public FBXProperties(FBXProcessor processor)
         {
@@ -34,22 +81,30 @@ namespace TriLibCore.Fbx
         {
             Processor = processor;
             ArrayLength = arrayLength;
-            Values = new List<FBXProperty>();
         }
 
         public void ReleaseDecoded()
         {
-            if (DecodedBinaryReader != null)
+            if (_decodeBuffers != null)
             {
-                DecodedBinaryReader.Dispose();
-                DecodedBinaryReader = null;
+                if (_decodeBuffers.BinaryReader != null)
+                {
+                    _decodeBuffers.BinaryReader.Dispose();
+                    _decodeBuffers.BinaryReader = null;
+                }
+                if (_decodeBuffers.MemoryStream != null)
+                {
+                    _decodeBuffers.MemoryStream.Dispose();
+                    _decodeBuffers.MemoryStream = null;
+                }
+                _decodeBuffers.Decoded = null;
             }
-            if (DecodedMemoryStream != null)
+            if (_arrayData != null)
             {
-                DecodedMemoryStream.Dispose();
-                DecodedMemoryStream = null;
             }
-            Decoded = null;
+            _arrayData = null;
+            _arrayDataLength = 0;
+            _arrayCacheChecked = false;
         }
 
         public long GetStringHashValue(int index)
@@ -72,7 +127,7 @@ namespace TriLibCore.Fbx
             {
                 return "\"" + ASCIIGetStringValue(index, false) + "\"";
             }
-            var binaryProperty = Values[index];
+            var binaryProperty = GetValue(index);
             binaryProperty.GetPropertyData(this, out var propertyType, out var compressedLength, out var encoded, out var arrayLength, out var innerDataLength);
             switch (propertyType)
             {
@@ -211,7 +266,7 @@ namespace TriLibCore.Fbx
         #region Binary
         private string BinaryGetStringValue(int index, bool hashOnly)
         {
-            var binaryProperty = Values[index];
+            var binaryProperty = GetValue(index);
             binaryProperty.GetPropertyData(this, out var propertyType, out var compressedLength, out var encoded, out var arrayLength, out var innerDataLength);
             if (arrayLength <= 0)
             {
@@ -243,7 +298,7 @@ namespace TriLibCore.Fbx
 
         private byte BinaryGetByteValue(int index)
         {
-            var binaryProperty = Values[index];
+            var binaryProperty = GetValue(index);
             Processor.FBXBinaryReader.BaseStream.Seek(binaryProperty.Position, SeekOrigin.Begin);
             binaryProperty.GetPropertyData(this, out var propertyType, out var compressedLength, out var encoded, out var arrayLength, out var innerDataLength);
             return BinaryConvertByteValue(Processor.FBXBinaryReader, binaryProperty, propertyType);
@@ -303,7 +358,7 @@ namespace TriLibCore.Fbx
 
         private short BinaryGetShortValue(int index)
         {
-            var binaryProperty = Values[index];
+            var binaryProperty = GetValue(index);
             Processor.FBXBinaryReader.BaseStream.Seek(binaryProperty.Position, SeekOrigin.Begin);
             binaryProperty.GetPropertyData(this, out var propertyType, out var compressedLength, out var encoded, out var arrayLength, out var innerDataLength);
             return BinaryConvertShortValue(Processor.FBXBinaryReader, binaryProperty, propertyType);
@@ -363,7 +418,7 @@ namespace TriLibCore.Fbx
 
         private int BinaryGetIntValue(int index)
         {
-            var binaryProperty = Values[index];
+            var binaryProperty = GetValue(index);
             Processor.FBXBinaryReader.BaseStream.Seek(binaryProperty.Position, SeekOrigin.Begin);
             binaryProperty.GetPropertyData(this, out var propertyType, out var compressedLength, out var encoded, out var arrayLength, out var innerDataLength);
             return BinaryConvertIntValue(Processor.FBXBinaryReader, binaryProperty, propertyType);
@@ -423,7 +478,7 @@ namespace TriLibCore.Fbx
 
         private long BinaryGetLongValue(int index)
         {
-            var binaryProperty = Values[index];
+            var binaryProperty = GetValue(index);
             Processor.FBXBinaryReader.BaseStream.Seek(binaryProperty.Position, SeekOrigin.Begin);
             binaryProperty.GetPropertyData(this, out var propertyType, out var compressedLength, out var encoded, out var arrayLength, out var innerDataLength);
             return BinaryConvertLongValue(Processor.FBXBinaryReader, binaryProperty, propertyType);
@@ -483,7 +538,7 @@ namespace TriLibCore.Fbx
 
         private float BinaryGetFloatValue(int index)
         {
-            var binaryProperty = Values[index];
+            var binaryProperty = GetValue(index);
             Processor.FBXBinaryReader.BaseStream.Seek(binaryProperty.Position, SeekOrigin.Begin);
             binaryProperty.GetPropertyData(this, out var propertyType, out var compressedLength, out var encoded, out var arrayLength, out var innerDataLength);
             return BinaryConvertFloatValue(Processor.FBXBinaryReader, binaryProperty, propertyType);
@@ -543,7 +598,7 @@ namespace TriLibCore.Fbx
 
         private double BinaryGetDoubleValue(int index)
         {
-            var binaryProperty = Values[index];
+            var binaryProperty = GetValue(index);
             Processor.FBXBinaryReader.BaseStream.Seek(binaryProperty.Position, SeekOrigin.Begin);
             binaryProperty.GetPropertyData(this, out var propertyType, out var compressedLength, out var encoded, out var arrayLength, out var innerDataLength);
             return BinaryConvertDoubleValue(Processor.FBXBinaryReader, binaryProperty, propertyType);
@@ -703,11 +758,11 @@ namespace TriLibCore.Fbx
             {
                 return ArrayLength;
             }
-            if (Values.Count == 0)
+            if (_valueCount == 0)
             {
                 return 0;
             }
-            var binaryProperty = Values[0];
+            var binaryProperty = GetValue(0);
             binaryProperty.GetPropertyData(this, out var propertyType, out var compressedLength, out var encoded, out var arrayLength, out var innerDataLength);
             return arrayLength;
         }
@@ -717,13 +772,13 @@ namespace TriLibCore.Fbx
 
         private string ASCIIGetProperty(int index, bool isNumber, bool hashOnly)
         {
-            var property = Values[index];
+            var property = GetValue(index);
             return Processor.ActiveASCIIReader.GetPropertyStringValue(property, isNumber, hashOnly);
         }
 
         public IEnumerator<byte> ASCIIGetPropertyEnumerator()
         {
-            var property = Values[0];
+            var property = GetValue(0);
             return Processor.ActiveASCIIReader.GetPropertyStringValueEnumerator(property);
         }
 
@@ -834,6 +889,288 @@ namespace TriLibCore.Fbx
         }
         #endregion
 
-        public FBXProperty this[int i] => Values[i];
+        #region Fast binary array access
+
+        private bool _arrayCacheChecked;
+        private byte[] _arrayData;
+        private int _arrayDataLength;
+        private char _arrayType;
+        private int _arrayElementSize;
+
+        /// <summary>
+        /// Parses the array property header.
+        /// </summary>
+        /// <returns><c>true</c> when this property is a binary array and its buffer is available.</returns>
+        private bool EnsureArrayCache()
+        {
+            if (_arrayCacheChecked)
+            {
+                return _arrayData != null;
+            }
+            _arrayCacheChecked = true;
+            if (IsASCII || _values == null || _valueCount == 0)
+            {
+                return false;
+            }
+            var property = GetValue(0);
+            Processor.ReleaseActiveBinaryReader();
+            property.GetPropertyData(this, out var propertyType, out _, out var encoded, out var arrayLength, out _);
+            switch (propertyType)
+            {
+                case 'b':
+                case 'R':
+                case 'c':
+                case 'y':
+                case 'i':
+                case 'f':
+                case 'd':
+                case 'l':
+                    break;
+                default:
+                    return false;
+            }
+            var dataSize = FBXProperty.GetDataSize(propertyType, arrayLength, out var subDataSize);
+            if (subDataSize <= 0 || dataSize <= 0)
+            {
+                return false;
+            }
+            var stream = Processor.FBXBinaryReader.BaseStream;
+            var buffer = new byte[dataSize];
+            if (encoded)
+            {
+                stream.Seek(2, SeekOrigin.Current);
+                using (var inflateStream = new DeflateStream(stream, CompressionMode.Decompress, true))
+                {
+                    ReadFully(inflateStream, buffer, dataSize);
+                }
+            }
+            else
+            {
+                ReadFully(stream, buffer, dataSize);
+            }
+            _arrayData = buffer;
+            _arrayDataLength = dataSize;
+            _arrayType = propertyType;
+            _arrayElementSize = subDataSize;
+            return true;
+        }
+
+        private static void ReadFully(Stream stream, byte[] buffer, int count)
+        {
+            var offset = 0;
+            while (offset < count)
+            {
+                var read = stream.Read(buffer, offset, count - offset);
+                if (read <= 0)
+                {
+                    break;
+                }
+                offset += read;
+            }
+        }
+
+        private bool InRange(int offset, int width)
+        {
+            return offset >= 0 && offset + width <= _arrayDataLength;
+        }
+
+        /// <summary>
+        /// Gets the bytes of a binary blob property without copying them.
+        /// </summary>
+        /// <param name="buffer">Receives the buffer holding the blob. Callers must not modify it.</param>
+        /// <param name="length">Receives the number of valid bytes at the start of the buffer.</param>
+        /// <returns><c>true</c> when this property is a binary blob and its bytes are available.</returns>
+        public bool TryGetRawBuffer(out byte[] buffer, out int length)
+        {
+            buffer = null;
+            length = 0;
+            if (!EnsureArrayCache() || _arrayType != 'R')
+            {
+                return false;
+            }
+            buffer = _arrayData;
+            length = _arrayDataLength;
+            return true;
+        }
+
+        public bool TryArrayGetFloat(int index, out float value)
+        {
+            value = default;
+            if (!EnsureArrayCache())
+            {
+                return false;
+            }
+            var offset = index * _arrayElementSize;
+            switch (_arrayType)
+            {
+                case 'R':
+                case 'c':
+                    if (InRange(offset, 1)) value = _arrayData[offset];
+                    break;
+                case 'y':
+                    if (InRange(offset, 2)) value = BitConverter.ToInt16(_arrayData, offset);
+                    break;
+                case 'b':
+                case 'i':
+                    if (InRange(offset, 4)) value = BitConverter.ToInt32(_arrayData, offset);
+                    break;
+                case 'l':
+                    if (InRange(offset, 8)) value = BitConverter.ToInt64(_arrayData, offset);
+                    break;
+                case 'f':
+                    if (InRange(offset, 4)) value = BitConverter.ToSingle(_arrayData, offset);
+                    break;
+                case 'd':
+                    if (InRange(offset, 8)) value = (float)(FbxReader.FBXConversionPrecision * BitConverter.ToDouble(_arrayData, offset));
+                    break;
+            }
+            return true;
+        }
+
+        public bool TryArrayGetDouble(int index, out double value)
+        {
+            value = default;
+            if (!EnsureArrayCache())
+            {
+                return false;
+            }
+            var offset = index * _arrayElementSize;
+            switch (_arrayType)
+            {
+                case 'R':
+                case 'c':
+                    if (InRange(offset, 1)) value = _arrayData[offset];
+                    break;
+                case 'y':
+                    if (InRange(offset, 2)) value = BitConverter.ToInt16(_arrayData, offset);
+                    break;
+                case 'b':
+                case 'i':
+                    if (InRange(offset, 4)) value = BitConverter.ToInt32(_arrayData, offset);
+                    break;
+                case 'l':
+                    if (InRange(offset, 8)) value = BitConverter.ToInt64(_arrayData, offset);
+                    break;
+                case 'f':
+                    if (InRange(offset, 4)) value = BitConverter.ToSingle(_arrayData, offset);
+                    break;
+                case 'd':
+                    if (InRange(offset, 8)) value = BitConverter.ToDouble(_arrayData, offset);
+                    break;
+            }
+            return true;
+        }
+
+        public bool TryArrayGetInt(int index, out int value)
+        {
+            value = default;
+            if (!EnsureArrayCache())
+            {
+                return false;
+            }
+            var offset = index * _arrayElementSize;
+            switch (_arrayType)
+            {
+                case 'R':
+                case 'c':
+                    if (InRange(offset, 1)) value = _arrayData[offset];
+                    break;
+                case 'y':
+                    if (InRange(offset, 2)) value = BitConverter.ToInt16(_arrayData, offset);
+                    break;
+                case 'b':
+                case 'i':
+                    if (InRange(offset, 4)) value = BitConverter.ToInt32(_arrayData, offset);
+                    break;
+                case 'l':
+                    if (InRange(offset, 8)) value = (int)BitConverter.ToInt64(_arrayData, offset);
+                    break;
+                case 'f':
+                    if (InRange(offset, 4)) value = (int)BitConverter.ToSingle(_arrayData, offset);
+                    break;
+                case 'd':
+                    if (InRange(offset, 8)) value = (int)BitConverter.ToDouble(_arrayData, offset);
+                    break;
+            }
+            return true;
+        }
+
+        public bool TryArrayGetLong(int index, out long value)
+        {
+            value = default;
+            if (!EnsureArrayCache())
+            {
+                return false;
+            }
+            var offset = index * _arrayElementSize;
+            switch (_arrayType)
+            {
+                case 'R':
+                case 'c':
+                    if (InRange(offset, 1)) value = _arrayData[offset];
+                    break;
+                case 'y':
+                    if (InRange(offset, 2)) value = BitConverter.ToInt16(_arrayData, offset);
+                    break;
+                case 'b':
+                case 'i':
+                    if (InRange(offset, 4)) value = BitConverter.ToInt32(_arrayData, offset);
+                    break;
+                case 'l':
+                    if (InRange(offset, 8)) value = BitConverter.ToInt64(_arrayData, offset);
+                    break;
+                case 'f':
+                    if (InRange(offset, 4)) value = (long)BitConverter.ToSingle(_arrayData, offset);
+                    break;
+                case 'd':
+                    if (InRange(offset, 8)) value = (long)BitConverter.ToDouble(_arrayData, offset);
+                    break;
+            }
+            return true;
+        }
+
+        public bool TryArrayGetShort(int index, out short value)
+        {
+            value = default;
+            if (!TryArrayGetLong(index, out var longValue))
+            {
+                return false;
+            }
+            value = (short)longValue;
+            return true;
+        }
+
+        public bool TryArrayGetByte(int index, out byte value)
+        {
+            value = default;
+            if (!TryArrayGetLong(index, out var longValue))
+            {
+                return false;
+            }
+            value = (byte)longValue;
+            return true;
+        }
+
+        /// <summary>
+        /// Reads the raw 32 bits at the given element position.
+        /// </summary>
+        public bool TryArrayGetRawInt32(int index, out int value)
+        {
+            value = default;
+            if (!EnsureArrayCache())
+            {
+                return false;
+            }
+            var offset = index * _arrayElementSize;
+            if (InRange(offset, 4))
+            {
+                value = BitConverter.ToInt32(_arrayData, offset);
+            }
+            return true;
+        }
+
+        #endregion
+
+        public FBXProperty this[int i] => GetValue(i);
     }
 }

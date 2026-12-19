@@ -1,4 +1,3 @@
-#pragma warning disable 618
 using System;
 using System.Collections;
 using TriLibCore.General;
@@ -21,7 +20,7 @@ namespace TriLibCore.Mappers
     /// </remarks>
     [Serializable]
     [CreateAssetMenu(menuName = "TriLib/Mappers/Material/glTF2 Standard Material Mapper", fileName = "glTF2StandardMaterialMapper")]
-    public class glTF2StandardMaterialMapper : StandardMaterialMapper
+    public class glTF2StandardMaterialMapper : StandardMaterialMapperBase
     {
         protected bool UsingSpecularGlossiness;
         public override bool ConvertMaterialTextures => false;
@@ -74,9 +73,9 @@ namespace TriLibCore.Mappers
 
         public override bool IsCompatible(MaterialMapperContext materialMapperContext)
         {
-            if (!PackageUtils.HasPackage("com.unity.shadergraph"))
+            if (!HasUsableMaterialPreset)
             {
-                Debug.LogWarning("The glTF2StandardMaterialMapper needs the com.unity.shadergraph package installed");
+                Debug.LogWarning("The glTF2StandardMaterialMapper could not find a usable material preset for the active render pipeline");
                 return false;
             }
             return materialMapperContext != null && materialMapperContext.Context.Reader is GltfReader;

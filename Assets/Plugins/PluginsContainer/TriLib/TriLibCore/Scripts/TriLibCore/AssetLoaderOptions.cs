@@ -363,12 +363,13 @@ namespace TriLibCore
         public bool UseUnityNativeNormalCalculator = false;
 
         /// <summary>
-        /// When this field is on, TriLib will also apply the gamma curve to the material colors.
+        /// When this field is on, TriLib will apply the gamma curve to the material colors of every file format.
         /// </summary>
-        public bool ApplyGammaCurveToMaterialColors = true;
+        public bool ApplyGammaCurveToMaterialColors = false;
 
         /// <summary>
-        /// Turn off this field to load textures as linear, instead of sRGB.
+        /// Turn off this field to load color textures as linear, instead of sRGB.
+        /// Normal, metallic, glossiness/roughness, occlusion and displacement maps are always loaded as linear.
         /// </summary>
         public bool LoadTexturesAsSRGB = true;
 
@@ -456,6 +457,11 @@ namespace TriLibCore
         public FileBufferingMode BufferizeFiles = FileBufferingMode.SmallFilesOnly;
 
         /// <summary>
+        /// Use this field to define the maximum file size, in bytes, TriLib will load into memory when the BufferizeFiles field is set to SmallFilesOnly.
+        /// </summary>
+        public long MaxBufferizedFileSize = 50000000;
+
+        /// <summary>
         /// Turn off this field to disable "Metallic/Smoothness/Specular/Roughness/Emission" automatic texture creation.
         /// When turned on, TriLib will emulate the Standard material's Metallic/Smoothness texture and assign a default white texture to the Emissive slot when appropriate.
         /// </summary>
@@ -475,6 +481,14 @@ namespace TriLibCore
         /// Turn off this field if you don't want TriLib to search for textures inside all folders where the model is located.
         /// </summary>
         public bool SearchTexturesRecursively = true;
+
+        /// <summary>
+        /// Use this field to define where TriLib reads the texture pixels from, when a texture is both embedded into the model file and found on the file system.
+        /// <remarks>
+        /// Leave this field as "ResolvedFileFirst" to keep the behavior from the previous TriLib versions.
+        /// </remarks>
+        /// </summary>
+        public TextureResolveOrder TextureResolveOrder = TextureResolveOrder.ResolvedFileFirst;
 
         /// <summary>
         /// Turn on this field to add all available bones to every created SkinnedMeshRenderer.
@@ -557,6 +571,7 @@ namespace TriLibCore
         /// This feature is experimental. Textures are always loaded in sRGB colorspace when this option is turned on, which could cause normal map issues.
         /// </remarks>
         /// </summary>
+        [System.Obsolete("LoadTexturesViaWebRequest is obsolete and will be removed in a future version. Use the default texture loader or UseUnityNativeTextureLoader instead.")]
         public bool LoadTexturesViaWebRequest;
 
         /// <summary>
@@ -567,7 +582,7 @@ namespace TriLibCore
         /// <summary>
         /// Turn off this field to keep processed/composed textures as RenderTextures.
         /// </summary>
-        public bool ConvertTexturesAs2D = true;
+        public bool ConvertTexturesAs2D = false;
 
         /// <summary>
         /// Turn off this field to use the renderers' "materials" property instead of "sharedMaterials".
@@ -622,6 +637,28 @@ namespace TriLibCore
         {
             return JsonUtility.ToJson(this);
         }
+
+#if UNITY_EDITOR
+        /// <summary>
+        /// Whether to extract textures imported from the editor.
+        /// </summary>
+        public bool ExtractTextures;
+
+        /// <summary>
+        /// Whether to extract materials imported from the editor.
+        /// </summary>
+        public bool ExtractMaterials;
+
+        /// <summary>
+        /// Path to extract textures imported from the editor.
+        /// </summary>
+        public string TexturesExtractionPath;
+
+        /// <summary>
+        /// Path to extract materials imported from the editor.
+        /// </summary>
+        public string MaterialsExtractionPath;
+#endif
 
     }
 }

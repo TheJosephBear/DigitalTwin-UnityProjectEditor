@@ -29,6 +29,7 @@ Süleyman Yasir KULA
 G. IxMilia.ThreeMf
 MIT License
 Copyright (c) IxMilia
+Portions of this software are derived from IxMilia.ThreeMf
 
 H. GTLF Draco Decoder
 Apache License

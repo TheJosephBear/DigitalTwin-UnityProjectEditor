@@ -3,10 +3,12 @@ using System.IO;
 
 namespace TriLibCore.Fbx
 {
-    public class FBXProperty 
+
+    public struct FBXProperty
     {
         public long Position;
         public int StringCharLength;
+
         public static int GetDataSize(char propertyType, int arrayLength, out int subDataSize)
         {
             subDataSize = GetSubDataSize(propertyType);

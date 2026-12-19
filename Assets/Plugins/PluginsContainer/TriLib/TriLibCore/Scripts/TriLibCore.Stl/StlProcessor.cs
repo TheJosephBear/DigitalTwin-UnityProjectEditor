@@ -34,6 +34,7 @@ namespace TriLibCore.Stl
         private IGeometryGroup _activeGeometryGroup;
         private Color _facetColor = Color.white;
         private Vector3 _facetNormal;
+        private Vector3 _fileFacetNormal;
         private string _groupName = DefaultElementName;
         private string _lastGeometryGroupName;
         private int _lastLoopNumber = -1;
@@ -218,15 +219,8 @@ namespace TriLibCore.Stl
                             {
                                 throw new Exception("Expected: 'normal'");
                             }
-                            if (_reader.AssetLoaderContext.Options.ImportNormals)
-                            {
-                                _facetNormal = ReadVector3(stlStreamReader);
-                            }
-                            else
-                            {
-                                ReadVector3(stlStreamReader);
-                                _facetNormal = Vector3.zero;
-                            }
+                            _fileFacetNormal = ReadVector3(stlStreamReader);
+                            _facetNormal = _reader.AssetLoaderContext.Options.ImportNormals ? _fileFacetNormal : Vector3.zero;
                             break;
                         }
                     case outer_token:
@@ -280,8 +274,8 @@ namespace TriLibCore.Stl
                                         index1 = 1;
                                         index2 = 2;
                                     }
-                                    var calculatedNormal = GetNormal(_tempVertices[0], _tempVertices[1], _tempVertices[2]);
-                                    if (!StlReader.FixInfacingNormals || Vector3.Dot(calculatedNormal, _facetNormal) > 0)
+                                    var calculatedNormal = GetNormal(_tempVertices[index2], _tempVertices[index1], _tempVertices[index0]);
+                                    if (!StlReader.FixInfacingNormals || Vector3.Dot(calculatedNormal, _fileFacetNormal) >= 0f)
                                     {
                                         AddOutputVertex(geometryGroup, geometryGroup.VerticesDataCount, _tempVertices[index2], vertexCount);
                                         AddOutputVertex(geometryGroup, geometryGroup.VerticesDataCount, _tempVertices[index1], vertexCount);
@@ -359,15 +353,8 @@ namespace TriLibCore.Stl
             _models.Add(model.Name, model);
             for (var i = 0; i < triangleCount; i++)
             {
-                if (_reader.AssetLoaderContext.Options.ImportNormals)
-                {
-                    _facetNormal = ReadVector3(binaryReader);
-                }
-                else
-                {
-                    ReadVector3(binaryReader);
-                    _facetNormal = Vector3.zero;
-                }
+                var facetNormal = ReadVector3(binaryReader);
+                _facetNormal = _reader.AssetLoaderContext.Options.ImportNormals ? facetNormal : Vector3.zero;
 
                 Vector3 vertexA;
                 Vector3 vertexB;
@@ -414,8 +401,8 @@ namespace TriLibCore.Stl
                 if (_reader.AssetLoaderContext.Options.ImportMeshes)
                 {
                     var baseIndex = i * 3;
-                    var calculatedNormal = GetNormal(vertexA, vertexB, vertexC);
-                    if (!StlReader.FixInfacingNormals || Vector3.Dot(_facetNormal, calculatedNormal) > 0f)
+                    var calculatedNormal = GetNormal(vertexC, vertexB, vertexA);
+                    if (!StlReader.FixInfacingNormals || Vector3.Dot(facetNormal, calculatedNormal) >= 0f)
                     {
                         AddOutputVertex(geometryGroup, baseIndex + 0, vertexC, triangleCount * 3);
                         AddOutputVertex(geometryGroup, baseIndex + 1, vertexB, triangleCount * 3);

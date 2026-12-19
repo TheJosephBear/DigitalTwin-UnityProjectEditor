@@ -6,8 +6,15 @@ namespace TriLibCore.Fbx
 {
     public class FBXNode : IEnumerable<FBXNode> 
     {
+        private static readonly List<FBXNode> NoChildren = new List<FBXNode>();
+
         public long NameHashCode;
-        public List<FBXNode> Children = new List<FBXNode>();
+
+        /// <summary>
+        /// Child nodes, or <c>null</c> until the first one is added.
+        /// </summary>
+        public List<FBXNode> Children;
+
         public FBXProperties Properties;
         public string Name;
 
@@ -21,16 +28,24 @@ namespace TriLibCore.Fbx
             NameHashCode = nameHashCode;
         }
 
-        public bool HasSubNodes => Children.Count > 0;
+        public bool HasSubNodes => Children != null && Children.Count > 0;
 
         public bool Valid => NameHashCode != 0;
         public void Add(FBXNode node)
         {
+            if (Children == null)
+            {
+                Children = new List<FBXNode>();
+            }
             Children.Add(node);
         }
 
         public FBXNode GetNodeByIndex(int index)
         {
+            if (Children == null)
+            {
+                return null;
+            }
             var currentIndex = 0;
             foreach (var item in Children)
             {
@@ -73,12 +88,12 @@ namespace TriLibCore.Fbx
 
         public IEnumerator<FBXNode> GetEnumerator()
         {
-            return Children.GetEnumerator();
+            return (Children ?? NoChildren).GetEnumerator();
         }
 
         IEnumerator IEnumerable.GetEnumerator()
         {
-            return ((IEnumerable)Children).GetEnumerator();
+            return ((IEnumerable)(Children ?? NoChildren)).GetEnumerator();
         }
     }
 }

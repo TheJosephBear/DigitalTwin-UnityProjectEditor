@@ -1,7 +1,6 @@
 ﻿using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using IxMilia.ThreeMf;
 using TriLibCore.Extensions;
 using TriLibCore.Geometries;
 using TriLibCore.Interfaces;
@@ -26,7 +25,7 @@ namespace TriLibCore.ThreeMf
         public IRootModel Process(ThreeMfReader reader, Stream stream)
         {
             _reader = reader;
-            var file = ThreeMfFile.Load(stream);
+            var file = ThreeMfFile.Load(stream, ThreeMfReader.ThreeMfConversionPrecision);
             reader.UpdateLoadingPercentage(1f, (int)ThreeMfReader.ProcessingSteps.Parsing);
             var createdModels = new List<IModel>(file.Models.Count);
             _rootModel = new ThreeMfRootModel();
@@ -36,7 +35,6 @@ namespace TriLibCore.ThreeMf
             _rootModel.Visibility = true;
             _rootModel.Children = createdModels;
             _rootModel.AllModels = _rootModel.Children;
-            _rootModel.File = file;
             _reader.ModelCount = file.Models.Count;
             for (var i = 0; i < file.Models.Count; i++)
             {
@@ -163,11 +161,15 @@ namespace TriLibCore.ThreeMf
             return vector;
         }
 
-        private static Vector3 ConvertVertex(ThreeMfVertex threeMfVertex)
+        private static Vector3 ConvertVertex(Vector3 vertex)
         {
-            var vector = new Vector3(ConvertSingle(threeMfVertex.X), ConvertSingle(threeMfVertex.Y), ConvertSingle(threeMfVertex.Z));
-            vector = RightHandToLeftHandConverter.ConvertVector(vector);
-            return vector;
+            return RightHandToLeftHandConverter.ConvertVector(vertex);
+        }
+
+        private static int GetPropertyIndex(IList<int> trianglePropertyIndices, int index)
+        {
+            var propertyIndex = trianglePropertyIndices[index];
+            return propertyIndex == ThreeMfObject.NoPropertyIndex ? 0 : propertyIndex;
         }
 
         private void ConvertMaterial(ThreeMfBase originalBase)
@@ -185,34 +187,41 @@ namespace TriLibCore.ThreeMf
         private ThreeMfModel ConvertModel(ThreeMfObject originalObject, ThreeMfMatrix transform, ThreeMfModel parentModel)
         {
             IGeometryGroup geometryGroup;
-            if (_reader.AssetLoaderContext.Options.ImportMeshes && originalObject.Mesh != null && originalObject.Mesh.Triangles.Count > 0)
+            var triangleCount = originalObject.TriangleCount;
+            if (_reader.AssetLoaderContext.Options.ImportMeshes && triangleCount > 0)
             {
+                var vertices = originalObject.Vertices;
+                var triangleIndices = originalObject.TriangleIndices;
+                var hasTriangleProperties = originalObject.HasTriangleProperties;
+                var trianglePropertyIndices = originalObject.TrianglePropertyIndices;
                 var hasUV = false;
                 var hasColors = false;
-                var vertexCount = 0;
-                for (var triangleIndex = 0; triangleIndex < originalObject.Mesh.Triangles.Count; triangleIndex++)
+                for (var triangleIndex = 0; triangleIndex < triangleCount && hasTriangleProperties && !(hasUV && hasColors); triangleIndex++)
                 {
-                    var threeMfTriangle = originalObject.Mesh.Triangles[triangleIndex];
-                    if (threeMfTriangle.PropertyResource != null)
+                    var propertyResource = originalObject.GetTrianglePropertyResource(triangleIndex);
+                    if (propertyResource != null)
                     {
-                        if (_reader.AssetLoaderContext.Options.ImportMaterials && _reader.AssetLoaderContext.Options.ImportTextures && threeMfTriangle.PropertyResource is ThreeMfTexture2DGroup)
+                        if (_reader.AssetLoaderContext.Options.ImportMaterials && _reader.AssetLoaderContext.Options.ImportTextures && propertyResource is ThreeMfTexture2DGroup)
                         {
                             hasUV = true;
                         }
-                        else if (_reader.AssetLoaderContext.Options.ImportColors && threeMfTriangle.PropertyResource is ThreeMfColorGroup)
+                        else if (_reader.AssetLoaderContext.Options.ImportColors && propertyResource is ThreeMfColorGroup)
                         {
                             hasColors = true;
                         }
                     }
-                    vertexCount += 3;
                 }
-                geometryGroup = CommonGeometryGroup.Create(false, false, hasColors, hasUV, true, false, false, false);
+                var vertexCount = triangleCount * 3;
+                var commonGeometryGroup = CommonGeometryGroup.Create(false, false, hasColors, hasUV, false, false, false, false);
+               	commonGeometryGroup.CanMergeVertices = false;
+                geometryGroup = commonGeometryGroup;
                 geometryGroup.Name = originalObject.Name;
                 geometryGroup.Setup(_reader.AssetLoaderContext, vertexCount, 1);
                 _rootModel.AllGeometryGroups.Add(geometryGroup);
-                for (var triangleIndex = 0; triangleIndex < originalObject.Mesh.Triangles.Count; triangleIndex++)
+                for (var triangleIndex = 0; triangleIndex < triangleCount; triangleIndex++)
                 {
-                    var threeMfTriangle = originalObject.Mesh.Triangles[triangleIndex];
+                    var propertyResource = hasTriangleProperties ? originalObject.GetTrianglePropertyResource(triangleIndex) : null;
+                    var triangleOffset = triangleIndex * 3;
                     ThreeMfBase threeMfBase = null;
                     ThreeMfTexture2D threeMfTexture2D = null;
                     var geometryIndex = 0;
@@ -222,54 +231,40 @@ namespace TriLibCore.ThreeMf
                     Color color1 = default;
                     Color color2 = default;
                     Color color3 = default;
-                    if (threeMfTriangle.PropertyResource != null)
+                    if (propertyResource != null)
                     {
-                        if (_reader.AssetLoaderContext.Options.ImportMaterials && threeMfTriangle.PropertyResource is ThreeMfBaseMaterials baseMaterials)
+                        if (_reader.AssetLoaderContext.Options.ImportMaterials && propertyResource is ThreeMfBaseMaterials baseMaterials)
                         {
-                            geometryIndex = threeMfTriangle.V1PropertyIndex.GetValueOrDefault();
+                            geometryIndex = GetPropertyIndex(trianglePropertyIndices, triangleOffset);
                             threeMfBase = baseMaterials.Bases[geometryIndex];
                         }
-                        else if (_reader.AssetLoaderContext.Options.ImportMaterials && _reader.AssetLoaderContext.Options.ImportTextures && threeMfTriangle.PropertyResource is ThreeMfTexture2DGroup texture2DGroup)
+                        else if (_reader.AssetLoaderContext.Options.ImportMaterials && _reader.AssetLoaderContext.Options.ImportTextures && propertyResource is ThreeMfTexture2DGroup texture2DGroup)
                         {
                             threeMfTexture2D = texture2DGroup.Texture;
-                            var vertexUvIndexA = threeMfTriangle.V1PropertyIndex.GetValueOrDefault();
-                            var vertexUvIndexB = threeMfTriangle.V2PropertyIndex.GetValueOrDefault();
-                            var vertexUvIndexC = threeMfTriangle.V3PropertyIndex.GetValueOrDefault();
+                            var vertexUvIndexA = GetPropertyIndex(trianglePropertyIndices, triangleOffset);
+                            var vertexUvIndexB = GetPropertyIndex(trianglePropertyIndices, triangleOffset + 1);
+                            var vertexUvIndexC = GetPropertyIndex(trianglePropertyIndices, triangleOffset + 2);
                             var convertedCoordinates = _allConvertedCoordinates[texture2DGroup];
                             uv1 = convertedCoordinates[vertexUvIndexA];
                             uv2 = convertedCoordinates[vertexUvIndexB];
                             uv3 = convertedCoordinates[vertexUvIndexC];
                             geometryIndex = TextureGeometriesBegin + threeMfTexture2D.Id;
                         }
-                        else if (_reader.AssetLoaderContext.Options.ImportColors && threeMfTriangle.PropertyResource is ThreeMfColorGroup colorGroup)
+                        else if (_reader.AssetLoaderContext.Options.ImportColors && propertyResource is ThreeMfColorGroup colorGroup)
                         {
-                            var vertexColorIndexA = threeMfTriangle.V1PropertyIndex.GetValueOrDefault();
+                            var vertexColorIndexA = GetPropertyIndex(trianglePropertyIndices, triangleOffset);
+                            var vertexColorIndexB = trianglePropertyIndices[triangleOffset + 1];
+                            var vertexColorIndexC = trianglePropertyIndices[triangleOffset + 2];
                             var convertedColors = _allConvertedColorGroups[colorGroup];
                             color1 = convertedColors[vertexColorIndexA];
-                            if (threeMfTriangle.V2PropertyIndex.HasValue)
-                            {
-                                var vertexColorIndexB = threeMfTriangle.V2PropertyIndex.Value;
-                                color2 = convertedColors[vertexColorIndexB];
-                            }
-                            else
-                            {
-                                color2 = color1;
-                            }
-                            if (threeMfTriangle.V3PropertyIndex.HasValue)
-                            {
-                                var vertexColorIndexC = threeMfTriangle.V3PropertyIndex.Value;
-                                color3 = convertedColors[vertexColorIndexC];
-                            }
-                            else
-                            {
-                                color3 = color1;
-                            }
+                            color2 = vertexColorIndexB == ThreeMfObject.NoPropertyIndex ? color1 : convertedColors[vertexColorIndexB];
+                            color3 = vertexColorIndexC == ThreeMfObject.NoPropertyIndex ? color1 : convertedColors[vertexColorIndexC];
                             geometryIndex = ColorGeometriesBegin;
                         }
                     }
-                    var vertex1 = ConvertVertex(threeMfTriangle.V1) * _reader.AssetLoaderContext.Options.ScaleFactor;
-                    var vertex2 = ConvertVertex(threeMfTriangle.V2) * _reader.AssetLoaderContext.Options.ScaleFactor;
-                    var vertex3 = ConvertVertex(threeMfTriangle.V3) * _reader.AssetLoaderContext.Options.ScaleFactor;
+                    var vertex1 = ConvertVertex(vertices[triangleIndices[triangleOffset]]) * _reader.AssetLoaderContext.Options.ScaleFactor;
+                    var vertex2 = ConvertVertex(vertices[triangleIndices[triangleOffset + 1]]) * _reader.AssetLoaderContext.Options.ScaleFactor;
+                    var vertex3 = ConvertVertex(vertices[triangleIndices[triangleOffset + 2]]) * _reader.AssetLoaderContext.Options.ScaleFactor;
                     var geometry = GetActiveGeometry(geometryGroup, geometryIndex, false);
                     geometry.ThreeMfBase = threeMfBase;
                     geometry.ThreeMfTexture2D = threeMfTexture2D;
@@ -279,21 +274,21 @@ namespace TriLibCore.ThreeMf
                         normal: default,
                         tangent: default,
                         color: color3,
-                        uv0: uv3, uv1: new Vector2(triangleIndex, 0f));
+                        uv0: uv3);
                     geometry.AddVertex(_reader.AssetLoaderContext,
                         geometryGroup.VerticesDataCount,
                         position: vertex2,
                         normal: default,
                         tangent: default,
                         color: color2,
-                        uv0: uv2, uv1: new Vector2(triangleIndex, 0f));
+                        uv0: uv2);
                     geometry.AddVertex(_reader.AssetLoaderContext,
                         geometryGroup.VerticesDataCount,
                         position: vertex1,
                         normal: default,
                         tangent: default,
                         color: color1,
-                        uv0: uv1, uv1: new Vector2(triangleIndex, 0f));
+                        uv0: uv1);
                 }
             }
             else

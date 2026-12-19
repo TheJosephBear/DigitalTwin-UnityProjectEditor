@@ -35,6 +35,8 @@ namespace TriLibCore.Gltf.Reader
 
         public override string Name => "GLTF2";
 
+        public override bool MaterialColorsAreLinear => true;
+
         protected override Type LoadingStepEnumType => typeof(ProcessingSteps);
 
         public static string[] GetExtensions()

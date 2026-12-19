@@ -10,7 +10,8 @@ namespace TriLibCore.Utils
     {
         /// <summary>
         /// Determines whether two <see cref="ITexture"/> instances represent the same texture.
-        /// This method primarily checks if both textures have the same short file name or the same name.
+        /// Textures having a file name are compared by their short file names, and only textures without
+        /// a file name are compared by their names.
         /// </summary>
         /// <param name="a">The first texture to compare.</param>
         /// <param name="b">The second texture to compare.</param>
@@ -19,36 +20,41 @@ namespace TriLibCore.Utils
         /// </returns>
         public static bool TextureEquals(ITexture a, ITexture b)
         {
-            // If 'b' is null, comparison is automatically false.
-            // Otherwise, compare the short file names or texture names.
-            var equals = b != null && (CompareFilenameSafe(a.Filename, b.Filename) || a.Name == b.Name);
-            return equals;
-        }
-
-        /// <summary>
-        /// Safely compares two file names by using only the short file names (i.e., without directory paths).
-        /// </summary>
-        /// <param name="a">The first file name.</param>
-        /// <param name="b">The second file name.</param>
-        /// <returns>
-        /// <see langword="true"/> if the short file names match; otherwise, <see langword="false"/>.
-        /// If both file names are <see langword="null"/>, returns <see langword="false"/>.
-        /// </returns>
-        private static bool CompareFilenameSafe(string a, string b)
-        {
-            if (a == null && b == null)
+            if (ReferenceEquals(a, b))
+            {
+                return true;
+            }
+            if (a == null || b == null)
             {
                 return false;
             }
-            if (a != null)
+
+            var shortFilenameA = GetShortFilenameSafe(a.Filename);
+            var shortFilenameB = GetShortFilenameSafe(b.Filename);
+            if (shortFilenameA != null || shortFilenameB != null)
             {
-                a = FileUtils.GetShortFilename(a);
-                if (b != null)
-                {
-                    b = FileUtils.GetShortFilename(b);
-                }
+                return shortFilenameA == shortFilenameB;
             }
-            return a == b;
+
+            return !string.IsNullOrEmpty(a.Name) && a.Name == b.Name;
+        }
+
+        /// <summary>
+        /// Safely gets the short file name (i.e., without directory paths) from the given file name.
+        /// </summary>
+        /// <param name="filename">The file name to process.</param>
+        /// <returns>
+        /// The short file name, or <see langword="null"/> if <paramref name="filename"/> is null, empty,
+        /// or has no file name portion.
+        /// </returns>
+        private static string GetShortFilenameSafe(string filename)
+        {
+            if (string.IsNullOrEmpty(filename))
+            {
+                return null;
+            }
+            var shortFilename = FileUtils.GetShortFilename(filename);
+            return string.IsNullOrEmpty(shortFilename) ? null : shortFilename;
         }
 
         /// <summary>
@@ -66,7 +72,8 @@ namespace TriLibCore.Utils
         }
 
         /// <summary>
-        /// Generates a hash code for the specified <see cref="ITexture"/> using its short file name or name.
+        /// Generates a hash code for the specified <see cref="ITexture"/> using its short file name, falling back
+        /// to its name when the texture has no file name.
         /// </summary>
         /// <param name="a">The texture for which to generate a hash code.</param>
         /// <returns>
@@ -74,28 +81,25 @@ namespace TriLibCore.Utils
         /// </returns>
         public static int GetHashCode(ITexture a)
         {
-            var hash = 0;
             if (a == null)
             {
-                return hash;
+                return 0;
             }
 
-            if (!string.IsNullOrEmpty(a.Filename))
+            // Attempt to get a short file name to hash.
+            var shortFilename = GetShortFilenameSafe(a.Filename);
+            if (shortFilename != null)
             {
-                // Attempt to get a short file name to hash.
-                var shortFilename = FileUtils.GetShortFilename(a.Filename);
-                if (!string.IsNullOrEmpty(shortFilename))
-                {
-                    hash = shortFilename.GetHashCode();
-                }
-                // If the short file name is empty, fall back to the texture's name.
-                else if (!string.IsNullOrEmpty(a.Name))
-                {
-                    hash = a.Name.GetHashCode();
-                }
+                return shortFilename.GetHashCode();
             }
 
-            return hash;
+            // If there is no short file name, fall back to the texture's name.
+            if (!string.IsNullOrEmpty(a.Name))
+            {
+                return a.Name.GetHashCode();
+            }
+
+            return 0;
         }
     }
 }

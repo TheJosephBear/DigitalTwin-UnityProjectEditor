@@ -1,5 +1,4 @@
 ﻿using System.Collections.Generic;
-using IxMilia.ThreeMf;
 using TriLibCore.Interfaces;
 
 namespace TriLibCore.ThreeMf

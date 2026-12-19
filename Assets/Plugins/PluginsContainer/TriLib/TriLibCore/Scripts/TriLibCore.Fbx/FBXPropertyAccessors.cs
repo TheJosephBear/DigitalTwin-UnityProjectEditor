@@ -121,10 +121,14 @@ namespace TriLibCore.Fbx
             {
                 return _properties.ASCIIGetByteValue(i);
             }
-            var activeProperty = _properties.Processor.LoadArrayProperty(_properties, ref _properties.Decoded, ref _properties.DecodedMemoryStream, ref _properties.DecodedBinaryReader, out var propertyType, out var encoded);
-            _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
-            var value = _properties.BinaryConvertByteValue(_properties.Processor.ActiveBinaryReader, activeProperty, propertyType);
-            _properties.Processor.ReleaseActiveBinaryReader();
+            byte value;
+            if (!_properties.TryArrayGetByte(i, out value))
+            {
+                var activeProperty = _properties.Processor.LoadArrayProperty(_properties, out var propertyType, out var encoded);
+                _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
+                value = _properties.BinaryConvertByteValue(_properties.Processor.ActiveBinaryReader, activeProperty, propertyType);
+                _properties.Processor.ReleaseActiveBinaryReader();
+            }
             return value;
         }
     }
@@ -216,10 +220,14 @@ namespace TriLibCore.Fbx
             else
             {
 
-                var activeProperty = _properties.Processor.LoadArrayProperty(_properties, ref _properties.Decoded, ref _properties.DecodedMemoryStream, ref _properties.DecodedBinaryReader, out var propertyType, out var encoded);
-                _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
-                var value = _properties.BinaryConvertShortValue(_properties.Processor.ActiveBinaryReader, activeProperty, propertyType);
-                _properties.Processor.ReleaseActiveBinaryReader();
+                short value;
+                if (!_properties.TryArrayGetShort(i, out value))
+                {
+                    var activeProperty = _properties.Processor.LoadArrayProperty(_properties, out var propertyType, out var encoded);
+                    _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
+                    value = _properties.BinaryConvertShortValue(_properties.Processor.ActiveBinaryReader, activeProperty, propertyType);
+                    _properties.Processor.ReleaseActiveBinaryReader();
+                }
                 return value;
             }
         }
@@ -328,10 +336,13 @@ namespace TriLibCore.Fbx
                 }
                 else
                 {
-                    var activeProperty = _properties.Processor.LoadArrayProperty(_properties, ref _properties.Decoded, ref _properties.DecodedMemoryStream, ref _properties.DecodedBinaryReader, out var propertyType, out var encoded);
-                    _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
-                    intValue = _properties.Processor.ActiveBinaryReader.ReadInt32();
-                    _properties.Processor.ReleaseActiveBinaryReader();
+                    if (!_properties.TryArrayGetRawInt32(i, out intValue))
+                    {
+                        var activeProperty = _properties.Processor.LoadArrayProperty(_properties, out var propertyType, out var encoded);
+                        _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
+                        intValue = _properties.Processor.ActiveBinaryReader.ReadInt32();
+                        _properties.Processor.ReleaseActiveBinaryReader();
+                    }
                 }
                 var value = *(float*)&intValue;
                 if (float.IsNaN(value))
@@ -430,10 +441,14 @@ namespace TriLibCore.Fbx
             else
             {
 
-                var activeProperty = _properties.Processor.LoadArrayProperty(_properties, ref _properties.Decoded, ref _properties.DecodedMemoryStream, ref _properties.DecodedBinaryReader, out var propertyType, out var encoded);
-                 _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
-                var value = _properties.BinaryConvertIntValue(_properties.Processor.ActiveBinaryReader, activeProperty, propertyType);
-                _properties.Processor.ReleaseActiveBinaryReader();
+                int value;
+                if (!_properties.TryArrayGetInt(i, out value))
+                {
+                    var activeProperty = _properties.Processor.LoadArrayProperty(_properties, out var propertyType, out var encoded);
+                    _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
+                    value = _properties.BinaryConvertIntValue(_properties.Processor.ActiveBinaryReader, activeProperty, propertyType);
+                    _properties.Processor.ReleaseActiveBinaryReader();
+                }
                 return value;
             }
         }
@@ -540,10 +555,14 @@ namespace TriLibCore.Fbx
             }
             else
             {
-                var activeProperty = _properties.Processor.LoadArrayProperty(_properties, ref _properties.Decoded, ref _properties.DecodedMemoryStream, ref _properties.DecodedBinaryReader, out var propertyType, out var encoded);
-                _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
-                var value = _properties.BinaryConvertLongValue(_properties.Processor.ActiveBinaryReader, activeProperty, propertyType);
-                _properties.Processor.ReleaseActiveBinaryReader();
+                long value;
+                if (!_properties.TryArrayGetLong(i, out value))
+                {
+                    var activeProperty = _properties.Processor.LoadArrayProperty(_properties, out var propertyType, out var encoded);
+                    _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
+                    value = _properties.BinaryConvertLongValue(_properties.Processor.ActiveBinaryReader, activeProperty, propertyType);
+                    _properties.Processor.ReleaseActiveBinaryReader();
+                }
                 if (_isTime)
                 {
                     var converted = _properties.Processor.Document.ConvertFromFBXTime(value);
@@ -648,10 +667,14 @@ namespace TriLibCore.Fbx
             else
             {
 
-                var activeProperty = _properties.Processor.LoadArrayProperty(_properties, ref _properties.Decoded, ref _properties.DecodedMemoryStream, ref _properties.DecodedBinaryReader, out var propertyType, out var encoded);
-                _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
-                var value = _properties.BinaryConvertFloatValue(_properties.Processor.ActiveBinaryReader, activeProperty, propertyType);
-                _properties.Processor.ReleaseActiveBinaryReader();
+                float value;
+                if (!_properties.TryArrayGetFloat(i, out value))
+                {
+                    var activeProperty = _properties.Processor.LoadArrayProperty(_properties, out var propertyType, out var encoded);
+                    _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
+                    value = _properties.BinaryConvertFloatValue(_properties.Processor.ActiveBinaryReader, activeProperty, propertyType);
+                    _properties.Processor.ReleaseActiveBinaryReader();
+                }
                 return value;
             }
         }
@@ -744,10 +767,14 @@ namespace TriLibCore.Fbx
             else
             {
 
-                var activeProperty = _properties.Processor.LoadArrayProperty(_properties, ref _properties.Decoded, ref _properties.DecodedMemoryStream, ref _properties.DecodedBinaryReader, out var propertyType, out var encoded);
-                _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
-                var value = _properties.BinaryConvertDoubleValue(_properties.Processor.ActiveBinaryReader, activeProperty, propertyType);
-                _properties.Processor.ReleaseActiveBinaryReader();
+                double value;
+                if (!_properties.TryArrayGetDouble(i, out value))
+                {
+                    var activeProperty = _properties.Processor.LoadArrayProperty(_properties, out var propertyType, out var encoded);
+                    _properties.Processor.ActiveBinaryReader.BaseStream.Seek(i * _properties.Processor.ActiveSubDataSize, SeekOrigin.Current);
+                    value = _properties.BinaryConvertDoubleValue(_properties.Processor.ActiveBinaryReader, activeProperty, propertyType);
+                    _properties.Processor.ReleaseActiveBinaryReader();
+                }
                 return value;
             }
         }

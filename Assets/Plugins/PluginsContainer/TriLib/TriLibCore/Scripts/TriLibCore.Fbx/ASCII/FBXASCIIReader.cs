@@ -115,7 +115,7 @@ namespace TriLibCore.Fbx.ASCII
                 var property = new FBXProperty();
                 property.Position = _currentToken.Start;
                 property.StringCharLength = (int)_currentToken.Length;
-                parentNode.Properties.Values.Add(property);
+                parentNode.Properties.AddValue(property);
                 parentNode.Properties.ArrayLength++;
             }
             Consume(TokenType.Comma);
@@ -167,6 +167,10 @@ namespace TriLibCore.Fbx.ASCII
         {
             while (_currentToken.Type != TokenType.EOF && _currentToken.Type != TokenType.RightBrace)
             {
+                _processor.Reader.UpdateLoadingPercentage(
+                    BaseStream.Length > 0 ? (float)BaseStream.Position / BaseStream.Length : 0f,
+                    (int)FbxReader.ProcessingSteps.Parsing);
+
                 if (_currentToken.Type == TokenType.Identifier && PeekToken().Type == TokenType.Colon && PeekToken(1).Type == TokenType.Asterisk)
                 {
                     ParseArray(parentNode, indent);
@@ -189,7 +193,7 @@ namespace TriLibCore.Fbx.ASCII
                 var property = new FBXProperty();
                 property.Position = _currentToken.Start;
                 property.StringCharLength = (int)_currentToken.Length;
-                node.Properties.Values.Add(property);
+                node.Properties.AddValue(property);
                 _currentToken = ReadToken();
                 if (_currentToken.Type == TokenType.Comma)
                 {

@@ -302,9 +302,7 @@ namespace TriLibCore.Mappers
         /// <inheritdoc/>
         public void OnAfterDeserialize()
         {
-            // Runs both in the editor and at runtime, so legacy assets are usable
-            // even if their inspector is never opened. Only pure array work is done
-            // here, as Unity API calls are not allowed during deserialization.
+            // Migrate arrays during deserialization so legacy assets work without opening their inspector.
             MigrateLegacyData();
         }
 
@@ -672,7 +670,7 @@ namespace TriLibCore.Mappers
             var value = materialMapperContext.Material.GetGenericColorValueMultiplied(GenericMaterialProperty.DiffuseColor, materialMapperContext);
             value.a *= materialMapperContext.Material.GetGenericFloatValueMultiplied(GenericMaterialProperty.AlphaValue);
             materialMapperContext.VirtualMaterial.HasAlpha |= value.a < 1f;
-            materialMapperContext.VirtualMaterial.SetProperty(GetMappedProperty(GenericMaterialProperty.DiffuseColor), materialMapperContext.Context.Options.ApplyGammaCurveToMaterialColors ? value.gamma : value);
+            materialMapperContext.VirtualMaterial.SetProperty(GetMappedProperty(GenericMaterialProperty.DiffuseColor), ConvertMaterialColor(materialMapperContext, value));
             ApplyKeywords(materialMapperContext, GenericMaterialProperty.DiffuseColor);
             yield break;
         }
@@ -715,7 +713,7 @@ namespace TriLibCore.Mappers
         protected virtual IEnumerable CheckEmissionColor(MaterialMapperContext materialMapperContext)
         {
             var value = materialMapperContext.Material.GetGenericColorValueMultiplied(GenericMaterialProperty.EmissionColor, materialMapperContext);
-            materialMapperContext.VirtualMaterial.SetProperty(GetMappedProperty(GenericMaterialProperty.EmissionColor), materialMapperContext.Context.Options.ApplyGammaCurveToMaterialColors ? value.gamma : value);
+            materialMapperContext.VirtualMaterial.SetProperty(GetMappedProperty(GenericMaterialProperty.EmissionColor), ConvertMaterialColor(materialMapperContext, value));
             ApplyKeywords(materialMapperContext, GenericMaterialProperty.EmissionColor);
             yield break;
         }

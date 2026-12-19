@@ -36,6 +36,7 @@ namespace TriLibCore.Fbx
         private const string EmissiveMap = "emissive_map";
         private const string EmitColor = "emit_color";
         private const string EmitColorMap = "emit_color_map";
+        private const string EmissionWeight = "emission";
         private const string Glossiness = "glossiness";
         private const string Metallic = "metallic";
         private const string MetallicMap = "metallic_map";
@@ -124,6 +125,8 @@ namespace TriLibCore.Fbx
         public bool UsesAlpha => GetGenericPropertyName(GenericMaterialProperty.TransparencyMap) != null;
         public bool UsesRoughnessSetup => UsingRoughness;
         public bool UsingRoughness => IsBlenderMaterial || Is3DsMaxArnoldStandardSurfaceMaterial || IsMayaArnoldStandardSurfaceMaterial || IsMayaMentalRayMaterial || Is3DsMaxPhysicalMaterial || IsStingRayMaterial || Is3DsMaxMetalRough && GetIntValue("useGlossiness") == 2;
+        private bool UsesEmissionWeight => (IsMayaArnoldStandardSurfaceMaterial || IsMayaMentalRayMaterial || Is3DsMaxArnoldStandardSurfaceMaterial || Is3DsMaxPhysicalMaterial) && HasProperty(EmissionWeight);
+
         private bool Is3DsMaxArnoldStandardSurfaceMaterial
         {
             get
@@ -310,6 +313,14 @@ namespace TriLibCore.Fbx
                 {
                     return Color.white;
                 }
+                if (UsesEmissionWeight)
+                {
+                    var emissionWeight = GetFloatValue(EmissionWeight);
+                    value.r *= emissionWeight;
+                    value.g *= emissionWeight;
+                    value.b *= emissionWeight;
+                    return value;
+                }
                 if (IsPhongMaterial)
                 {
                     var strength = GetFloatValue(EmissiveFacotr);
@@ -402,13 +413,13 @@ namespace TriLibCore.Fbx
                             break;
                         }
                     case GenericMaterialProperty.GlossinessOrRoughness:
+                        if (IsBlenderMaterial)
+                        {
+                            value = Mathf.Sqrt(value) / 10.0f;
+                            return value;
+                        }
                         if (GetGenericTextureValue(GenericMaterialProperty.GlossinessOrRoughnessMap) == null)
                         {
-                            if (IsBlenderMaterial)
-                            {
-                                value = Mathf.Sqrt(value) / 10.0f;
-                                return value;
-                            }
                             if (IsPhongMaterial)
                             {
                                 if (materialMapperContext != null && materialMapperContext.Context.Options.DoPBRConversion)
@@ -438,6 +449,14 @@ namespace TriLibCore.Fbx
                         var transparentColor = GetColorValue(TransColor);
                         return 1.0f - (transparentColor.r + transparentColor.g + transparentColor.b) / 3.0f;
                 }
+            }
+            if (genericMaterialProperty == GenericMaterialProperty.GlossinessOrRoughness &&
+                UsingRoughness &&
+                !IsBlenderMaterial &&
+                materialMapperContext != null &&
+                materialMapperContext.Context.Options.DoPBRConversion)
+            {
+                return 1.0f - value;
             }
             return value;
         }
@@ -594,13 +613,17 @@ namespace TriLibCore.Fbx
                         {
                             return Emissive;
                         }
-                        if ((Is3DsMaxArnoldStandardSurfaceMaterial || Is3DsMaxPhysicalMaterial))
+                        if (Is3DsMaxArnoldStandardSurfaceMaterial)
+                        {
+                            return FindBestProperty(false, "emission_color", EmitColor) ?? EmitColor;
+                        }
+                        if (Is3DsMaxPhysicalMaterial)
                         {
                             return EmitColor;
                         }
                         if (IsMayaArnoldStandardSurfaceMaterial || IsMayaMentalRayMaterial)
                         {
-                            return FindBestProperty(true, "emissionColor");
+                            return FindBestProperty(false, "emissionColor");
                         }
                         if (Is3DsMaxMetalRough || Is3DsMaxSpecGloss)
                         {
@@ -613,6 +636,10 @@ namespace TriLibCore.Fbx
                         if (IsStingRayMaterial)
                         {
                             return FindStingRayProperty(EmissiveMap, "use_emissive_map");
+                        }
+                        if (UsesEmissionWeight && GetFloatValue(EmissionWeight) <= 0f)
+                        {
+                            return null;
                         }
                         if ((Is3DsMaxArnoldStandardSurfaceMaterial || Is3DsMaxPhysicalMaterial))
                         {
@@ -640,7 +667,7 @@ namespace TriLibCore.Fbx
                         }
                         if (IsMayaArnoldStandardSurfaceMaterial || IsMayaMentalRayMaterial)
                         {
-                            return FindBestProperty(true, "metalness");
+                            return FindBestProperty(false, "metalness");
                         }
                         if (Is3DsMaxMetalRough)
                         {
@@ -674,13 +701,17 @@ namespace TriLibCore.Fbx
                         {
                             return Roughness;
                         }
-                        if ((Is3DsMaxArnoldStandardSurfaceMaterial || Is3DsMaxPhysicalMaterial))
+                        if (Is3DsMaxArnoldStandardSurfaceMaterial)
+                        {
+                            return FindBestProperty(false, "specular_roughness", Roughness) ?? Roughness;
+                        }
+                        if (Is3DsMaxPhysicalMaterial)
                         {
                             return Roughness;
                         }
                         if (IsMayaArnoldStandardSurfaceMaterial || IsMayaMentalRayMaterial)
                         {
-                            return FindBestProperty(true, SpecularRoughness, DiffuseRoughness);
+                            return FindBestProperty(false, SpecularRoughness, DiffuseRoughness);
                         }
                         if (Is3DsMaxMetalRough)
                         {

@@ -53,6 +53,12 @@ namespace TriLibCore
         /// </summary>
         public abstract string Name { get; }
 
+        /// <summary>
+        /// Gets whether this file format stores material colors in linear space.
+        /// When true, material mappers apply the gamma curve so Unity receives sRGB colors.
+        /// </summary>
+        public virtual bool MaterialColorsAreLinear => false;
+
         private string[] _loadingStepEnumNames;
 
         /// <summary>
@@ -729,7 +735,7 @@ namespace TriLibCore
                     AssetLoaderContext.Options.BufferizeFiles == FileBufferingMode.Always ||
                     (
                         AssetLoaderContext.Options.BufferizeFiles == FileBufferingMode.SmallFilesOnly &&
-                        stream.Length <= 50000000
+                        stream.Length <= AssetLoaderContext.Options.MaxBufferizedFileSize
                     )
                 ))
             {

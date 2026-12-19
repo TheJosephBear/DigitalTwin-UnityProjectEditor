@@ -14,7 +14,7 @@ namespace TriLibCore.Mappers
     {
         /// <summary>
         /// Defines the mapper’s priority when multiple <see cref="LipSyncMapper"/> instances 
-        /// are present in the same <see cref="AssetLoaderOptions"/>. A lower value means 
+        /// are present in the same <see cref="AssetLoaderOptions"/>. A higher value means 
         /// this mapper will be attempted first.
         /// </summary>
         public int CheckingOrder;

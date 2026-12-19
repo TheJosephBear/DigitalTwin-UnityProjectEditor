@@ -33,10 +33,7 @@ namespace TriLibCore.Samples
         /// </summary>
         private const float Friction = 2f;
 
-        /// <summary>
-        /// The rotation speed factor used to smoothly rotate the avatar toward the movement direction.
-        /// </summary>
-        private const float RotationSpeed = 60f;
+        private const float RotationSmoothTime = 0.1f;
 
         /// <summary>
         /// The <see cref="CharacterController"/> responsible for handling collisions 
@@ -101,27 +98,24 @@ namespace TriLibCore.Samples
         private void Update()
         {
             // Gather input along the horizontal and vertical axes
-            var input = new Vector3(GetAxis("Horizontal"), 0f, GetAxis("Vertical"));
+            var input = Vector3.ClampMagnitude(new Vector3(GetAxis("Horizontal"), 0f, GetAxis("Vertical")), 1f);
 
             // Transform input according to the camera’s orientation, ignoring vertical component
             var direction = Camera.main.transform.TransformDirection(input);
             direction.y = 0f;
             direction.Normalize();
 
-            // Determine the avatar’s target orientation based on input direction
-            var targetEulerAngles = direction.magnitude > 0
-                ? Quaternion.LookRotation(direction).eulerAngles
-                : transform.rotation.eulerAngles;
-
             // Smoothly rotate the avatar toward the movement direction
-            var eulerAngles = transform.rotation.eulerAngles;
-            eulerAngles.y = Mathf.SmoothDampAngle(
-                eulerAngles.y,
-                targetEulerAngles.y,
-                ref _currentVelocity,
-                Time.deltaTime * RotationSpeed * input.magnitude
-            );
-            transform.rotation = Quaternion.Euler(eulerAngles);
+            if (direction.sqrMagnitude > 0f)
+            {
+                var eulerAngles = transform.rotation.eulerAngles;
+                eulerAngles.y = Mathf.SmoothDampAngle(eulerAngles.y, Quaternion.LookRotation(direction).eulerAngles.y, ref _currentVelocity, RotationSmoothTime);
+                transform.rotation = Quaternion.Euler(eulerAngles);
+            }
+            else
+            {
+                _currentVelocity = 0f;
+            }
 
             // Update speed based on acceleration or friction
             _speed += input.magnitude * (Acceleration * MaxSpeed) * Time.deltaTime;

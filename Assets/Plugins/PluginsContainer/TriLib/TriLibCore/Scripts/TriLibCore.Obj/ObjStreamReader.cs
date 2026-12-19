@@ -29,8 +29,31 @@ namespace TriLibCore.Obj
 
         public const char HyphenChar = '-';
 
+        public const char PlusChar = '+';
+
         private const int MaxChars = 1024;
         private const int MaxNumberChars = 24;
+
+        private const int MaxIntChars = 11;
+
+
+        private const int MaxExactDigits = 15;
+
+        private const int MaxExactPowerOfTen = 22;
+
+        private const char DecimalPointChar = '.';
+
+        private static readonly double[] PowersOfTen =
+        {
+            1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11,
+            1e12, 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22
+        };
+
+        private const int ReadBufferChars = 4096;
+
+        private readonly char[] _readBuffer = new char[ReadBufferChars];
+        private int _readBufferLength;
+        private int _readBufferPosition;
         private char[] _charStream;
         private string _charString = new string('\0', MaxNumberChars);
         private int _charPosition;
@@ -79,15 +102,12 @@ namespace TriLibCore.Obj
         private unsafe void CopyCharStreamToString(string s, int maxChars)
         {
             maxChars = Mathf.Min(s.Length, maxChars);
-            for (var i = 0; i < s.Length; i++)
+            fixed (char* c = s)
             {
-                fixed (char* c = s)
+                for (var i = 0; i < s.Length; i++)
                 {
                     c[i] = '\0';
                 }
-            }
-            fixed (char* c = s)
-            {
                 for (var i = 0; i < maxChars; i++)
                 {
                     c[i] = _charStream[i];
@@ -104,27 +124,271 @@ namespace TriLibCore.Obj
 
         public bool GetTokenAsFloat(out float value)
         {
-            UpdateStringFromCharString();
+            if (TryGetTokenAsDouble(out var parsed))
+            {
+                value = ObjReader.ParseNumbersAsDouble
+                    ? (float)(ObjReader.ObjConversionPrecision * parsed)
+                    : (float)parsed;
+                return true;
+            }
+            var numberString = GetNumberString();
             if (ObjReader.ParseNumbersAsDouble)
             {
-                var ret = double.TryParse(_charString, NumberStyles.Any, CultureInfo.InvariantCulture, out var dValue) || _charString.Equals("nan", StringComparison.InvariantCultureIgnoreCase);
+                var ret = double.TryParse(numberString, NumberStyles.Any, CultureInfo.InvariantCulture, out var dValue) || numberString.Equals("nan", StringComparison.InvariantCultureIgnoreCase);
                 value = (float)(ObjReader.ObjConversionPrecision * dValue);
                 return ret;
             }
             else
             {
-                return float.TryParse(_charString, NumberStyles.Any, CultureInfo.InvariantCulture, out value) || _charString.Equals("nan", StringComparison.InvariantCultureIgnoreCase);
+                return float.TryParse(numberString, NumberStyles.Any, CultureInfo.InvariantCulture, out value) || numberString.Equals("nan", StringComparison.InvariantCultureIgnoreCase);
             }
+        }
+
+        /// <summary>
+        /// Reads the token as a decimal number.
+        /// </summary>
+        private bool TryGetTokenAsDouble(out double value)
+        {
+            value = 0d;
+            var length = _charPosition;
+            if (length == 0 || length > MaxNumberChars)
+            {
+                return false;
+            }
+            var index = 0;
+            var negative = _charStream[0] == HyphenChar;
+            if (negative || _charStream[0] == PlusChar)
+            {
+                index = 1;
+            }
+            ulong mantissa = 0;
+            var digits = 0;
+            var exponent = 0;
+            var anyDigit = false;
+            char character;
+            while (index < length)
+            {
+                character = _charStream[index];
+                if (character < '0' || character > '9')
+                {
+                    break;
+                }
+                anyDigit = true;
+                index++;
+                if (mantissa == 0 && character == '0')
+                {
+                    continue;
+                }
+                if (digits == MaxExactDigits)
+                {
+                    return false;
+                }
+                mantissa = mantissa * 10UL + (ulong)(character - '0');
+                digits++;
+            }
+            if (index < length && _charStream[index] == DecimalPointChar)
+            {
+                index++;
+                while (index < length)
+                {
+                    character = _charStream[index];
+                    if (character < '0' || character > '9')
+                    {
+                        break;
+                    }
+                    anyDigit = true;
+                    index++;
+                    exponent--;
+                    if (mantissa == 0 && character == '0')
+                    {
+                        continue;
+                    }
+                    if (digits == MaxExactDigits)
+                    {
+                        return false;
+                    }
+                    mantissa = mantissa * 10UL + (ulong)(character - '0');
+                    digits++;
+                }
+            }
+            if (!anyDigit)
+            {
+                return false;
+            }
+            if (index < length && (_charStream[index] == 'e' || _charStream[index] == 'E'))
+            {
+                index++;
+                if (index >= length)
+                {
+                    return false;
+                }
+                var exponentNegative = _charStream[index] == HyphenChar;
+                if (exponentNegative || _charStream[index] == PlusChar)
+                {
+                    index++;
+                }
+                if (index >= length)
+                {
+                    return false;
+                }
+                var exponentValue = 0;
+                while (index < length)
+                {
+                    character = _charStream[index];
+                    if (character < '0' || character > '9')
+                    {
+                        break;
+                    }
+                    exponentValue = exponentValue * 10 + (character - '0');
+                    if (exponentValue > MaxExactPowerOfTen)
+                    {
+                        return false;
+                    }
+                    index++;
+                }
+                exponent += exponentNegative ? -exponentValue : exponentValue;
+            }
+            if (index != length)
+            {
+                return false;
+            }
+            if (mantissa == 0)
+            {
+                return true;
+            }
+            if (exponent < -MaxExactPowerOfTen || exponent > MaxExactPowerOfTen)
+            {
+                return false;
+            }
+            var result = exponent < 0
+                ? mantissa / PowersOfTen[-exponent]
+                : mantissa * PowersOfTen[exponent];
+            value = negative ? -result : result;
+            return true;
         }
 
         public bool GetTokenAsInt(out int value)
         {
-            UpdateStringFromCharString();
-            return int.TryParse(_charString, NumberStyles.Any, CultureInfo.InvariantCulture, out value) || _charString.Equals("nan", StringComparison.InvariantCultureIgnoreCase);
+            if (TryGetTokenAsInt(out value))
+            {
+                return true;
+            }
+            var numberString = GetNumberString();
+            return int.TryParse(numberString, NumberStyles.Any, CultureInfo.InvariantCulture, out value) || numberString.Equals("nan", StringComparison.InvariantCultureIgnoreCase);
         }
-        private void UpdateStringFromCharString()
+
+        /// <summary>
+        /// Reads the token as a decimal integer.
+        /// </summary>
+        private bool TryGetTokenAsInt(out int value)
         {
-            CopyCharStreamToString(_charString, Mathf.Min(_charPosition, MaxNumberChars));
+            value = 0;
+            var length = _charPosition;
+            if (length == 0 || length > MaxIntChars)
+            {
+                return false;
+            }
+            var index = 0;
+            var negative = _charStream[0] == HyphenChar;
+            if (negative || _charStream[0] == PlusChar)
+            {
+                index = 1;
+                if (length == 1)
+                {
+                    return false;
+                }
+            }
+            long result = 0;
+            for (; index < length; index++)
+            {
+                var character = _charStream[index];
+                if (character < '0' || character > '9')
+                {
+                    return false;
+                }
+                result = result * 10 + (character - '0');
+            }
+            if (negative)
+            {
+                result = -result;
+            }
+            if (result < int.MinValue || result > int.MaxValue)
+            {
+                return false;
+            }
+            value = (int)result;
+            return true;
+        }
+        /// <summary>
+        /// Returns the current token as a string.
+        /// </summary>
+        private string GetNumberString()
+        {
+            var length = Mathf.Min(_charPosition, MaxChars);
+            if (length > MaxNumberChars)
+            {
+                return new string(_charStream, 0, length);
+            }
+            CopyCharStreamToString(_charString, length);
+            return _charString;
+        }
+
+        /// <summary>
+        /// Is the reader and the buffer behind it are both out of characters?
+        /// </summary>
+        public bool AtEndOfStream
+        {
+            get { return PeekChar() < 0; }
+        }
+
+        /// <summary>
+        /// Returns the next character without consuming it, or -1 at the end of the stream.
+        /// </summary>
+        private int PeekChar()
+        {
+            if (_readBufferPosition >= _readBufferLength)
+            {
+                _readBufferLength = base.Read(_readBuffer, 0, ReadBufferChars);
+                _readBufferPosition = 0;
+                if (_readBufferLength <= 0)
+                {
+                    _readBufferLength = 0;
+                    return -1;
+                }
+            }
+            return _readBuffer[_readBufferPosition];
+        }
+
+        /// <summary>
+        /// Consumes the character last returned by <see cref="PeekChar"/>.
+        /// </summary>
+        private void SkipChar()
+        {
+            _readBufferPosition++;
+        }
+
+        /// <summary>
+        /// Returns the next character and consumes it, or -1 at the end of the stream.
+        /// </summary>
+        private int ReadChar()
+        {
+            var character = PeekChar();
+            if (character >= 0)
+            {
+                _readBufferPosition++;
+            }
+            return character;
+        }
+
+        /// <summary>
+        /// Returns to the start of the stream.
+        /// </summary>
+        public void Rewind()
+        {
+            _readBufferLength = 0;
+            _readBufferPosition = 0;
+            DiscardBufferedData();
+            BaseStream.Seek(0, SeekOrigin.Begin);
         }
 
         public long ReadToken(bool required = true, bool ignoreLineWrapChar = false, bool ignoreElementSeparatorChar = true, bool ignoreSpaces = false, bool stopOnHyphen = false)
@@ -135,7 +399,7 @@ namespace TriLibCore.Obj
             var hasEndOfLine = false;
             while (hasToContinue)
             {
-                var peek = Peek();
+                var peek = PeekChar();
                 if (peek >= 0)
                 {
                     var character = (char)peek;
@@ -144,7 +408,7 @@ namespace TriLibCore.Obj
                         case LFChar:
                             {
                                 previousCharacter = character;
-                                Read();
+                                SkipChar();
                                 hasEndOfLine = true;
                                 hasToContinue = false;
                                 break;
@@ -154,7 +418,7 @@ namespace TriLibCore.Obj
                                 do
                                 {
                                     previousCharacter = character;
-                                    var read = Read();
+                                    var read = ReadChar();
                                     if (read < 0)
                                     {
                                         break;
@@ -171,7 +435,7 @@ namespace TriLibCore.Obj
                         case NullChar:
                             {
                                 previousCharacter = character;
-                                Read();
+                                SkipChar();
                                 break;
                             }
                         default:
@@ -184,10 +448,10 @@ namespace TriLibCore.Obj
                     hasToContinue = false;
                 }
             }
-            hasToContinue = !hasEndOfLine && !EndOfStream;
+            hasToContinue = !hasEndOfLine && !AtEndOfStream;
             while (hasToContinue)
             {
-                var peek = Peek();
+                var peek = PeekChar();
                 if (peek >= 0)
                 {
                     var character = (char)peek;
@@ -204,7 +468,7 @@ namespace TriLibCore.Obj
                                 {
                                     _charStream[_charPosition++] = character;
                                     previousCharacter = character;
-                                    Read();
+                                    SkipChar();
                                 }
                                 else
                                 {
@@ -212,7 +476,7 @@ namespace TriLibCore.Obj
                                     {
                                         _charStream[_charPosition++] = character;
                                         previousCharacter = character;
-                                        Read();
+                                        SkipChar();
                                     }
                                     hasToContinue = false;
                                 }
@@ -222,7 +486,7 @@ namespace TriLibCore.Obj
                         case NullChar:
                             {
                                 previousCharacter = character;
-                                Read();
+                                SkipChar();
                                 break;
                             }
                         case HyphenChar when stopOnHyphen && (previousCharacter == SpaceChar || previousCharacter == TabChar):
@@ -237,7 +501,7 @@ namespace TriLibCore.Obj
                                 {
                                     _charStream[_charPosition++] = character;
                                     previousCharacter = character;
-                                    Read();
+                                    SkipChar();
                                 }
                                 else
                                 {
@@ -252,14 +516,14 @@ namespace TriLibCore.Obj
                                     _charStream[_charPosition++] = character;
                                 }
                                 previousCharacter = character;
-                                Read();
+                                SkipChar();
                                 break;
                             }
                         default:
                             {
                                 _charStream[_charPosition++] = character;
                                 previousCharacter = character;
-                                Read();
+                                SkipChar();
                                 break;
                             }
                     }

@@ -26,6 +26,11 @@ namespace TriLibCore.Obj
 
         private readonly Dictionary<string, ITexture> _textures = new Dictionary<string, ITexture>();
 
+        /// <summary>
+        /// Working set the polygon tessellator reuses across faces.
+        /// </summary>
+        private readonly DefaultPool _tessellationPool = new DefaultPool();
+
         private ContourVertex[] _contourVerticesBuffer = Array.Empty<ContourVertex>();
 
         private string _geometryGroupName = "default.default";
@@ -153,7 +158,7 @@ namespace TriLibCore.Obj
             var hasColors = false;
             var hasNormals = false;
             var hasTextureCoords = false;
-            while (!objStreamReader.EndOfStream)
+            while (!objStreamReader.AtEndOfStream)
             {
                 var command = objStreamReader.ReadToken(false);
                 switch (command)
@@ -216,7 +221,7 @@ namespace TriLibCore.Obj
                         }
                 }
             }
-            objStreamReader.BaseStream.Seek(0, SeekOrigin.Begin);
+            objStreamReader.Rewind();
             var vertexDataIndices = new List<VertexDataIndices>(255);
             _hasNormals = hasNormals;
             _hasColors = hasColors;
@@ -226,7 +231,7 @@ namespace TriLibCore.Obj
             _allUVs = new List<Vector2>(hasTextureCoords ? vertexCapacity : 0);
             _allColors = new List<Color>(hasColors ? vertexCapacity : 0);
             var lastPerc = 0f;
-            while (!objStreamReader.EndOfStream)
+            while (!objStreamReader.AtEndOfStream)
             {
                 var command = objStreamReader.ReadToken(false);
                 switch (command)
@@ -410,7 +415,7 @@ namespace TriLibCore.Obj
                                         var vertex = _allVertices[vertexDataIndices[i].VertexIndex];
                                         _contourVerticesBuffer[i] = new ContourVertex(new Vec3(vertex.x, vertex.y, vertex.z), BuildVertexData(_activeGeometry, _activeGeometryGroup, vertexDataIndices, i));
                                     }
-                                    Helpers.Tesselate(_contourVerticesBuffer, _reader.AssetLoaderContext, _activeGeometry, _activeGeometryGroup);
+                                    Helpers.Tesselate(_contourVerticesBuffer, _reader.AssetLoaderContext, _activeGeometry, _activeGeometryGroup, false, _tessellationPool);
                                     break;
                             }
                             break;
@@ -560,7 +565,7 @@ namespace TriLibCore.Obj
             if (stream != null)
             {
                 var objStreamReader = new ObjStreamReader(_reader.AssetLoaderContext, stream);
-                while (!objStreamReader.EndOfStream)
+                while (!objStreamReader.AtEndOfStream)
                 {
                     var command = objStreamReader.ReadToken(false);
                     switch (command)

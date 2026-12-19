@@ -113,6 +113,20 @@ namespace TriLibCore.Mappers
         public virtual Material TransparentMaterialPresetNoMetallicTexture { get; }
         #endregion
 
+        public bool HasUsableMaterialPreset
+        {
+            get
+            {
+                var materialPreset = MaterialPreset;
+                if (materialPreset == null || materialPreset.shader == null)
+                {
+                    return false;
+                }
+                var shaderName = materialPreset.shader.name;
+                return shaderName != "Hidden/InternalErrorShader" && shaderName != "Hidden/Shader Graph/FallbackError";
+            }
+        }
+
         /// <summary>
         /// An optional placeholder material used while a model’s final materials and textures
         /// are still loading.
@@ -165,6 +179,7 @@ namespace TriLibCore.Mappers
                 !DisableAlpha;
             if (applyAlpha && materialRendererContext.Mesh != null)
             {
+                materialRendererContext.Context.MeshesPendingDataUpload.Remove(materialRendererContext.Mesh);
                 var materials = new List<Material>();
                 materialRendererContext.Renderer.GetSharedMaterials(materials);
                 var triangles = materialRendererContext.Mesh.GetTriangles(materialRendererContext.GeometryIndex);
@@ -302,8 +317,23 @@ namespace TriLibCore.Mappers
         }
 
         /// <summary>
+        /// Converts a source material color into the sRGB space Unity expects for material color properties.
+        /// The gamma curve is applied when the reader stores linear colors, or when
+        /// <see cref="AssetLoaderOptions.ApplyGammaCurveToMaterialColors"/> forces it for every format.
+        /// </summary>
+        /// <param name="materialMapperContext">The context containing the reader and loading options.</param>
+        /// <param name="value">The color read from the source material.</param>
+        /// <returns>The color to assign to the Unity material.</returns>
+        protected static Color ConvertMaterialColor(MaterialMapperContext materialMapperContext, Color value)
+        {
+            var context = materialMapperContext.Context;
+            var colorsAreLinear = context.Reader != null && context.Reader.MaterialColorsAreLinear;
+            return colorsAreLinear || context.Options.ApplyGammaCurveToMaterialColors ? value.gamma : value;
+        }
+
+        /// <summary>
         /// Ensures that the loaded texture respects any offset or scaling set in the TriLib
-        /// virtual material. This method updates either the Unity <see cref="Material"/> 
+        /// virtual material. This method updates either the Unity <see cref="Material"/>
         /// or the <see cref="VirtualMaterial"/> properties depending on the setup.
         /// </summary>
         /// <param name="textureLoadingContext">
@@ -723,7 +753,7 @@ namespace TriLibCore.Mappers
             {
                 ApplyMaterialProperties(materialMapperContext, material);
                 materialMapperContext.Context.LoadedMaterials[materialMapperContext.Material] = material;
-                materialMapperContext.Context.Allocations.Add(material);
+                materialMapperContext.Context.AddAllocation(material);
                 if (materialMapperContext.Context.Options.ShowLoadingWarnings)
                 {
                     Debug.Log($"Created material [{material.name}]");
@@ -782,7 +812,7 @@ namespace TriLibCore.Mappers
                 ApplyMaterialProperties(materialMapperContext, material);
                 material.name = $"{material.name}_alpha";
                 materialMapperContext.Context.GeneratedMaterials.Add(materialMapperContext.Material, material);
-                materialMapperContext.Context.Allocations.Add(material);
+                materialMapperContext.Context.AddAllocation(material);
             }
             return material;
         }

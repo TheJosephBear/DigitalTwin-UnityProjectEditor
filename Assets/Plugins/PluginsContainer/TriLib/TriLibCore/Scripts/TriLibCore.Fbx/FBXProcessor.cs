@@ -133,7 +133,7 @@ namespace TriLibCore.Fbx
             OutputIdent(streamWriter, ident);
             streamWriter.Write(node.Name);
             streamWriter.Write(": ");
-            var hasProperties = node.Properties != null && node.Properties.Values.Count > 0;
+            var hasProperties = node.Properties != null && node.Properties.ValueCount > 0;
             var hasChildren = node.Children != null && node.Children.Count > 0;
             if (hasProperties)
             {
@@ -148,7 +148,7 @@ namespace TriLibCore.Fbx
                     OutputIdent(streamWriter, ident + 1);
                     streamWriter.Write("a: ");
                 }
-                for (var i = 0; i < node.Properties.Values.Count; i++)
+                for (var i = 0; i < node.Properties.ValueCount; i++)
                 {
                     if (i > 0)
                     {
@@ -236,8 +236,9 @@ namespace TriLibCore.Fbx
             name = null;
         }
 
-        public FBXProperty LoadArrayProperty(FBXProperties properties, ref byte[] decoded, ref MemoryStream decodedMemoryStream, ref BinaryReader decodedBinaryReader, out char propertyType, out bool encoded)
+        public FBXProperty LoadArrayProperty(FBXProperties properties, out char propertyType, out bool encoded)
         {
+            var buffers = properties.EnsureDecodeBuffers();
             var property = properties[0];
             property.GetPropertyData(properties, out propertyType, out _, out encoded, out var arrayLength, out _);
             ActiveDataSize = FBXProperty.GetDataSize(propertyType, arrayLength, out ActiveSubDataSize);
@@ -245,23 +246,23 @@ namespace TriLibCore.Fbx
             ActivePropertyEncoded = encoded;
             if (encoded)
             {
-                if (decoded == null)
+                if (buffers.Decoded == null)
                 {
                     var position = FBXBinaryReader.BaseStream.Position;
-                    decoded = new byte[ActiveDataSize];
+                    buffers.Decoded = new byte[ActiveDataSize];
                     FBXBinaryReader.BaseStream.Seek(2, SeekOrigin.Current);
                     using (var inflateStream = new DeflateStream(FBXBinaryReader.BaseStream, CompressionMode.Decompress, true))
                     {
-                        inflateStream.Read(decoded, 0, decoded.Length);
+                        inflateStream.Read(buffers.Decoded, 0, buffers.Decoded.Length);
                     }
                     FBXBinaryReader.BaseStream.Seek(position, SeekOrigin.Begin);
-                    decodedMemoryStream = new MemoryStream(decoded);
-                    decodedBinaryReader = new BinaryReader(decodedMemoryStream, Encoding.UTF8, true);
+                    buffers.MemoryStream = new MemoryStream(buffers.Decoded);
+                    buffers.BinaryReader = new BinaryReader(buffers.MemoryStream, Encoding.UTF8, true);
                 }
-                decodedBinaryReader.BaseStream.Seek(0, SeekOrigin.Begin);
+                buffers.BinaryReader.BaseStream.Seek(0, SeekOrigin.Begin);
             }
             var binaryEncoded = propertyType != 'R' && propertyType != 'S' && encoded;
-            ActiveBinaryReader = binaryEncoded ? decodedBinaryReader : FBXBinaryReader;
+            ActiveBinaryReader = binaryEncoded ? buffers.BinaryReader : FBXBinaryReader;
             return property;
         }
 

@@ -12,7 +12,7 @@ namespace TriLibCore.Mappers
         /// <summary>
         /// Indicates the relative priority of this mapper when multiple <see cref="AnimationClipMapper"/> 
         /// instances are defined in <see cref="AssetLoaderOptions.AnimationClipMappers"/>. 
-        /// Lower values signify earlier processing, while higher values are tried later 
+        /// Higher values signify earlier processing, while lower values are tried later 
         /// if earlier mappers do not produce a final result.
         /// </summary>
         public int CheckingOrder;

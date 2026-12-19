@@ -50,6 +50,11 @@ namespace TriLibCore.Fbx
 
         private const int MaximumVerticesPerHull = 8192;
 
+        /// <summary>
+        /// Working set the polygon tessellator reuses across faces.
+        /// </summary>
+        private readonly DefaultPool _tessellationPool = new DefaultPool();
+
         private readonly int[] _vertexIndicesBuffer = new int[MaximumVerticesPerHull];
 
         private FBXBlendShapeGeometryGroup ProcessBlendShapeGeometryGroup(FBXNode node, long objectId, string name, string objectClass)
@@ -431,6 +436,8 @@ namespace TriLibCore.Fbx
                     mesh.InnerGeometryGroup.Name = mesh.Name;
                     mesh.InnerGeometryGroup.Setup(Reader.AssetLoaderContext, totalVertices, 1);
                     Document.AllGeometryGroups.Add(mesh.InnerGeometryGroup);
+
+                    polygonVertexIndexNode.Properties?.ReleaseDecoded();
                 }
             }
         }
@@ -615,7 +622,7 @@ namespace TriLibCore.Fbx
                                 }
                                 var materialIndex = mesh.MaterialProcessor?.GetValues(_vertexIndicesBuffer[0], polygonIndex, polygonVertexIndex)[0] ?? default(int);
                                 var geometry = GetGeometryByPolygon(mesh, (int)materialIndex, false);
-                                Helpers.Tesselate(contourVertices, Reader.AssetLoaderContext, geometry, geometry.GeometryGroup, (Document.IsRightHanded && !hasNegativeScale));
+                                Helpers.Tesselate(contourVertices, Reader.AssetLoaderContext, geometry, geometry.GeometryGroup, (Document.IsRightHanded && !hasNegativeScale), _tessellationPool);
                                 break;
                             }
                     }
@@ -671,22 +678,22 @@ namespace TriLibCore.Fbx
             }
         }
 
-        public static Vector4 ToVector4(IList<float> values, float weight)
+        public static Vector4 ToVector4(float[] values, float weight)
         {
             return new Vector4(values[0], values[1], values[2], weight);
         }
 
-        private static Vector3 ToVector3(IList<float> values)
+        private static Vector3 ToVector3(float[] values)
         {
             return new Vector3(values[0], values[1], values[2]);
         }
 
-        private static Vector2 ToVector2(IList<float> values)
+        private static Vector2 ToVector2(float[] values)
         {
             return new Vector2(values[0], values[1]);
         }
 
-        private static Color ToColor(IList<float> values)
+        private static Color ToColor(float[] values)
         {
             return new Color(values[0], values[1], values[2], values[3]);
         }

@@ -1,11 +1,11 @@
-#pragma warning disable 649
+﻿#pragma warning disable 649
 #pragma warning disable 108
 #pragma warning disable 618
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
-// using TriLibCore.SFB;
+using TriLibCore.SFB;
 using TriLibCore.Extensions;
 using TriLibCore.Extras;
 using TriLibCore.Utils;
@@ -83,7 +83,7 @@ namespace TriLibCore.Samples
         /// <summary>
         /// An instance of the TriLib file picker for selecting models/directories on supported platforms.
         /// </summary>
-      //  public AssetLoaderFilePicker FilePickerAssetLoader;
+        public AssetLoaderFilePicker FilePickerAssetLoader;
 
         /// <summary>
         /// Dynamically scales input movement based on the loaded model’s bounding size.
@@ -501,7 +501,7 @@ namespace TriLibCore.Samples
         {
             ConfigureAssetLoaderOptions();
             SetLoading(false);
-         /*   FilePickerAssetLoader = AssetLoaderFilePicker.Create();
+            FilePickerAssetLoader = AssetLoaderFilePicker.Create();
             FilePickerAssetLoader.LoadModelFromDirectoryPickerAsync(
                 "Select a Directory",
                 OnLoad,
@@ -512,7 +512,7 @@ namespace TriLibCore.Samples
                 gameObject,
                 AssetLoaderOptions,
                 true
-            );*/
+            );
         }
 
         /// <summary>
@@ -535,7 +535,7 @@ namespace TriLibCore.Samples
         {
             ConfigureAssetLoaderOptions();
             SetLoading(false);
-         /*   FilePickerAssetLoader = AssetLoaderFilePicker.Create();
+            FilePickerAssetLoader = AssetLoaderFilePicker.Create();
             FilePickerAssetLoader.LoadModelFromFilePickerAsync(
                 "Select a File",
                 OnLoad,
@@ -545,7 +545,7 @@ namespace TriLibCore.Samples
                 OnError,
                 gameObject,
                 AssetLoaderOptions
-            );*/
+            );
         }
 
         /// <summary>
@@ -618,11 +618,11 @@ namespace TriLibCore.Samples
         {
             SetLoading(false);
             var title = "Select a skybox image";
-          /*  var extensions = new ExtensionFilter[]
+            var extensions = new ExtensionFilter[]
             {
                 new ExtensionFilter("Radiance HDR Image (hdr)", "hdr")
-            };*/
-         //   StandaloneFileBrowser.OpenFilePanelAsync(title, null, extensions, true, OnSkyboxStreamSelected);
+            };
+            StandaloneFileBrowser.OpenFilePanelAsync(title, null, extensions, true, OnSkyboxStreamSelected);
         }
 
         /// <summary>
@@ -687,6 +687,7 @@ namespace TriLibCore.Samples
                     _mainCamera.renderingPath = RenderingPath.Forward;
                     break;
                 case 5:
+                    SetupNormalMapFlags();
                     _mainCamera.SetReplacementShader(_showNormalsShader, null);
                     _mainCamera.renderingPath = RenderingPath.Forward;
                     break;
@@ -702,6 +703,30 @@ namespace TriLibCore.Samples
                     _mainCamera.SetReplacementShader(_showVertexColorsShader, null);
                     _mainCamera.renderingPath = RenderingPath.Forward;
                     break;
+            }
+        }
+
+        private void SetupNormalMapFlags()
+        {
+            if (RootGameObject == null)
+            {
+                return;
+            }
+            var hasNormalMapId = Shader.PropertyToID("_HasNormalMap");
+            var bumpMapId = Shader.PropertyToID("_BumpMap");
+            var propertyBlock = new MaterialPropertyBlock();
+            var renderers = RootGameObject.GetComponentsInChildren<Renderer>(true);
+            foreach (var renderer in renderers)
+            {
+                var materials = renderer.sharedMaterials;
+                for (var i = 0; i < materials.Length; i++)
+                {
+                    var material = materials[i];
+                    var hasNormalMap = material != null && material.HasProperty(bumpMapId) && material.GetTexture(bumpMapId) != null;
+                    renderer.GetPropertyBlock(propertyBlock, i);
+                    propertyBlock.SetFloat(hasNormalMapId, hasNormalMap ? 1f : 0f);
+                    renderer.SetPropertyBlock(propertyBlock, i);
+                }
             }
         }
 
@@ -739,7 +764,7 @@ namespace TriLibCore.Samples
             }
             if (value)
             {
-                AssetLoader.LoadFastestSettings(ref AssetLoaderOptions);
+                AssetLoader.LoadLowQualityPreviewSettings(ref AssetLoaderOptions);
             }
         }
 
@@ -839,35 +864,35 @@ namespace TriLibCore.Samples
             {
                 _showSkeleton = assetLoaderContext.RootGameObject.AddComponent<ShowSkeleton>();
                 _showSkeleton.Setup(assetLoaderContext, this);
-                assetLoaderContext.Allocations.Add(_showSkeleton);
+                assetLoaderContext.AddAllocation(_showSkeleton);
 
                 if (assetLoaderContext.Options.LoadPointClouds && assetLoaderContext.RootGameObject != null)
                 {
                     HandlePointClouds(assetLoaderContext);
                 }
 
-                var meshAllocation = 0;
-                var textureAllocation = 0;
-                var materialAllocation = 0;
-                var animationClipAllocation = 0;
-                var miscAllocation = 0;
+                var meshAllocation = 0L;
+                var textureAllocation = 0L;
+                var materialAllocation = 0L;
+                var animationClipAllocation = 0L;
+                var miscAllocation = 0L;
 
-                foreach (var allocation in assetLoaderContext.Allocations)
+                foreach (var allocation in assetLoaderContext.AllocatedObjects)
                 {
-                    var runtimeMemorySize = Profiler.GetRuntimeMemorySize(allocation);
-                    if (allocation is Mesh)
+                    var runtimeMemorySize = Profiler.GetRuntimeMemorySizeLong(allocation.Source);
+                    if (allocation.Source is Mesh)
                     {
                         meshAllocation += runtimeMemorySize;
                     }
-                    else if (allocation is Texture)
+                    else if (allocation.Source is Texture)
                     {
                         textureAllocation += runtimeMemorySize;
                     }
-                    else if (allocation is Material)
+                    else if (allocation.Source is Material)
                     {
                         materialAllocation += runtimeMemorySize;
                     }
-                    else if (allocation is AnimationClip)
+                    else if (allocation.Source is AnimationClip)
                     {
                         animationClipAllocation += runtimeMemorySize;
                     }
@@ -1174,8 +1199,8 @@ namespace TriLibCore.Samples
                     var pointRenderer = gameObject.AddComponent<PointRenderer>();
                     pointRenderer.PointSize = _pointSizeSlider.value;
                     pointRenderer.Initialize(assetLoaderContext.Options.UseSharedMeshes ? meshFilter.sharedMesh : meshFilter.mesh);
-                    assetLoaderContext.Allocations.Add(pointRenderer.Mesh);
-                    assetLoaderContext.Allocations.Add(pointRenderer.Material);
+                    assetLoaderContext.AddAllocation(pointRenderer.Mesh);
+                    assetLoaderContext.AddAllocation(pointRenderer.Material);
                 }
             }
         }
@@ -1194,7 +1219,7 @@ namespace TriLibCore.Samples
         /// Handler for the file picker callback when the user selects an HDR image for the skybox.
         /// </summary>
         /// <param name="files">A list of selected items with streams.</param>
-    /*    private void OnSkyboxStreamSelected(IList<ItemWithStream> files)
+        private void OnSkyboxStreamSelected(IList<ItemWithStream> files)
         {
             if (files != null && files.Count > 0 && files[0].HasData)
             {
@@ -1204,7 +1229,7 @@ namespace TriLibCore.Samples
             {
                 Utils.Dispatcher.InvokeAsync(ClearSkybox);
             }
-        }*/
+        }
 
         /// <summary>
         /// Central logic for processing camera/light movements based on user input.

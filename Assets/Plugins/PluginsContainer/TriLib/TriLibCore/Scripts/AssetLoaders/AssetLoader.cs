@@ -183,6 +183,7 @@ namespace TriLibCore
                 materialMapper.name = materialMapperName;
                 if (materialMapper.IsCompatible(null))
                 {
+                    materialMapper.CheckingOrder = 0;
                     materialMappers.Add(materialMapper);
                 }
                 else
@@ -198,6 +199,8 @@ namespace TriLibCore
 #endif
                 }
             }
+            AddMaterialMapper(materialMappers, "glTF2StandardMaterialMapper", "Mappers/Material", 2, generateAssets);
+            AddMaterialMapper(materialMappers, "AutodeskInteractiveStandardMaterialMapper", "Mappers", 1, generateAssets);
             if (materialMappers.Count == 0)
             {
                 Debug.LogWarning("TriLib could not find any suitable MaterialMapper in the project.");
@@ -207,6 +210,32 @@ namespace TriLibCore
                 assetLoaderOptions.MaterialMappers = materialMappers.ToArray();
             }
             return assetLoaderOptions;
+        }
+
+        private static void AddMaterialMapper(List<MaterialMapper> materialMappers, string materialMapperName, string directory, int checkingOrder, bool generateAssets)
+        {
+#if UNITY_EDITOR
+            var instantiate = !generateAssets;
+#else
+            var instantiate = true;
+#endif
+            if (LoadOrCreateScriptableObjectSafe(materialMapperName, TriLibMappersNamespace, directory, instantiate) is MaterialMapper materialMapper)
+            {
+                if (materialMapper.HasUsableMaterialPreset)
+                {
+                    materialMapper.name = materialMapperName;
+                    materialMapper.CheckingOrder = checkingOrder;
+                    materialMappers.Add(materialMapper);
+                }
+                else if (instantiate)
+                {
+#if UNITY_EDITOR
+                    Object.DestroyImmediate(materialMapper);
+#else
+                    Object.Destroy(materialMapper);
+#endif
+                }
+            }
         }
 
         /// <summary>
@@ -271,20 +300,21 @@ namespace TriLibCore
         {
             var materialMapperName = GetCompatibleMaterialMapperName();
             var materialMapperNamespace = GetCompatibleMaterialMapperNamespace();
-            return LoadOrCreateScriptableObjectSafe(materialMapperName, materialMapperNamespace, "Mappers/Materials", instantiate) as MaterialMapper;
+            return LoadOrCreateScriptableObjectSafe(materialMapperName, materialMapperNamespace, "Mappers/Material", instantiate) as MaterialMapper;
         }
 
         /// <summary>
-        /// Configures the specified <see cref="AssetLoaderOptions"/> for optimal loading performance.
+        /// Configures the specified <see cref="AssetLoaderOptions"/> for low-quality preview loading.
         /// This method attempts to load the Autodesk Interactive and glTF2 material helpers (if they exist),
-        /// sets default references (e.g., blend shape mapper), and tweaks various settings for faster loading.
+        /// sets default references (e.g., blend shape mapper), and disables quality features such as mipmaps,
+        /// texture compression and alpha detection to shorten loading.
         /// </summary>
         /// <param name="assetLoaderOptions">
-        /// A reference to the <see cref="AssetLoaderOptions"/> instance to configure with the fastest possible settings.
+        /// A reference to the <see cref="AssetLoaderOptions"/> instance to configure with the low-quality preview settings.
         /// </param>
-        public static void LoadFastestSettings(ref AssetLoaderOptions assetLoaderOptions)
+        public static void LoadLowQualityPreviewSettings(ref AssetLoaderOptions assetLoaderOptions)
         {
-            // Looks for the GLTF and Autodesk Interactive material helpers and use them to setup additional material mappers, if found.
+            // Use available glTF and Autodesk Interactive helpers to configure additional material mappers.
             var autodeskInteractiveMaterialsHelper = Resources.Load<MaterialsHelper>("MaterialHelpers/AutodeskInteractiveMaterialsHelper");
             if (autodeskInteractiveMaterialsHelper != null)
             {
@@ -305,7 +335,7 @@ namespace TriLibCore
                 Debug.LogWarning("TriLib could not find the glTF2 Material Mapper. The default TriLib Material Mappers will be deprecated soon.");
             }
 
-            // Looks for the BlendShapePlayerMapper and use it as the blend shape mapper, if found.
+            // Use the BlendShapePlayerMapper when it is available.
             var blendShapePlayerMapper = Resources.Load<BlendShapeMapper>("Mappers/BlendShapePlayerMapper");
             if (blendShapePlayerMapper != null)
             {
@@ -329,6 +359,12 @@ namespace TriLibCore
             assetLoaderOptions.GenerateMipmaps = false;
 
             assetLoaderOptions.ScanForAlphaPixels = false;
+        }
+
+        [Obsolete("Use LoadLowQualityPreviewSettings instead")]
+        public static void LoadFastestSettings(ref AssetLoaderOptions assetLoaderOptions)
+        {
+            LoadLowQualityPreviewSettings(ref assetLoaderOptions);
         }
 
         /// <summary>
@@ -658,8 +694,16 @@ namespace TriLibCore
             var scriptableObject = Resources.Load<ScriptableObject>($"{directory}/{typeName}");
             if (scriptableObject == null)
             {
-                var type = Type.GetType($"{typeNamespace}.{typeName}");
-                return type != null ? ScriptableObject.CreateInstance(typeName) : null;
+                Type type = null;
+                foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    type = assembly.GetType($"{typeNamespace}.{typeName}");
+                    if (type != null)
+                    {
+                        break;
+                    }
+                }
+                return type != null ? ScriptableObject.CreateInstance(type) : null;
             }
             return instantiate ? Object.Instantiate(scriptableObject) : scriptableObject;
         }
@@ -863,13 +907,13 @@ namespace TriLibCore
                 }
 
                 // Store reference to the newly created mesh for cleanup or further processing.
-                assetLoaderContext.Allocations.Add(geometryGroup.Mesh);
+                assetLoaderContext.AddAllocation(geometryGroup.Mesh);
 
                 // Apply lip-sync mapping if available and appropriate.
                 if (assetLoaderContext.Options.LipSyncMappers != null)
                 {
                     // Sort the lip sync mappers by descending checking order to prioritize certain mappers first.
-                    Array.Sort(assetLoaderContext.Options.LipSyncMappers, (a, b) => a.CheckingOrder > b.CheckingOrder ? -1 : 1);
+                    Array.Sort(assetLoaderContext.Options.LipSyncMappers, (a, b) => b.CheckingOrder.CompareTo(a.CheckingOrder));
                     foreach (var lipSyncMapper in assetLoaderContext.Options.LipSyncMappers)
                     {
                         if (lipSyncMapper.Map(assetLoaderContext, geometryGroup, out var visemeToBlendTargets))
@@ -893,6 +937,7 @@ namespace TriLibCore
                     var meshCollider = meshGameObject.AddComponent<MeshCollider>();
                     meshCollider.convex = assetLoaderContext.Options.ConvexColliders;
                     meshCollider.sharedMesh = geometryGroup.Mesh;
+                    assetLoaderContext.MeshesPendingDataUpload.Remove(geometryGroup.Mesh);
 
                     // Yield control again to allow asynchronous progress.
                     foreach (var item in assetLoaderContext.ReleaseMainThread())
@@ -1119,8 +1164,8 @@ namespace TriLibCore
         {
             var unityLight = newGameObject.AddComponent<Light>();
             unityLight.color = light.Color;
-            unityLight.innerSpotAngle = light.InnerSpotAngle;
             unityLight.spotAngle = light.OuterSpotAngle;
+            unityLight.innerSpotAngle = light.InnerSpotAngle;
             unityLight.intensity = light.Intensity;
             unityLight.range = light.Range;
             unityLight.type = light.LightType;
@@ -1315,7 +1360,7 @@ namespace TriLibCore
                 var gameObject = assetLoaderContext.RootGameObject ?? assetLoaderContext.WrapperGameObject;
                 var assetUnloader = gameObject.AddComponent<AssetUnloader>();
                 assetUnloader.Id = AssetUnloader.GetNextId();
-                assetUnloader.Allocations = assetLoaderContext.Allocations;
+                assetUnloader.AllocatedObjects = assetLoaderContext.AllocatedObjects;
                 assetUnloader.CustomData = assetLoaderContext.CustomData;
             }
 
@@ -1331,6 +1376,14 @@ namespace TriLibCore
                 assetLoaderContext.Reader.LoadingStepsCount + (int)ReaderBase.PostLoadingSteps.FinishedProcessing
             );
             assetLoaderContext.OnMaterialsLoad?.Invoke(assetLoaderContext);
+            foreach (var mesh in assetLoaderContext.MeshesPendingDataUpload)
+            {
+                if (mesh != null)
+                {
+                    mesh.UploadMeshData(true);
+                }
+            }
+            assetLoaderContext.MeshesPendingDataUpload.Clear();
 
             // Perform final cleanup, disposing streams and possibly GC if requested
             Cleanup(assetLoaderContext);
@@ -1495,7 +1548,7 @@ namespace TriLibCore
 
         /// <summary>
         /// Loads any remaining textures that have not been referenced yet and adds them to the
-        /// <see cref="AssetLoaderContext.Allocations"/> list for resource tracking.
+        /// <see cref="AssetLoaderContext.AllocatedResources"/> list for resource tracking.
         /// If all textures are already loaded, the process immediately calls <see cref="FinishLoading"/>.
         /// </summary>
         /// <param name="assetLoaderContext">
@@ -1519,8 +1572,7 @@ namespace TriLibCore
                         // Check whether the texture is already loaded or combined
                         if (!assetLoaderContext.TryGetCompoundTexture(textureLoadingContext, out _))
                         {
-                            // If using Unity’s native texture loader, just load the texture directly;
-                            // otherwise, create and then load the texture.
+                            // Load native textures directly; otherwise, create the texture before loading it.
                             if (assetLoaderContext.Options.UseUnityNativeTextureLoader)
                             {
                                 TextureLoaders.LoadTexture(textureLoadingContext);
@@ -2073,7 +2125,7 @@ namespace TriLibCore
             // Sort available MaterialMappers by descending CheckingOrder to prioritize certain mappers first
             if (assetLoaderContext.Options.MaterialMappers != null)
             {
-                Array.Sort(assetLoaderContext.Options.MaterialMappers, (a, b) => a.CheckingOrder > b.CheckingOrder ? -1 : 1);
+                Array.Sort(assetLoaderContext.Options.MaterialMappers, (a, b) => b.CheckingOrder.CompareTo(a.CheckingOrder));
             }
             else if (assetLoaderContext.Options.ShowLoadingWarnings)
             {
@@ -2291,7 +2343,7 @@ namespace TriLibCore
                     if (assetLoaderContext.Options.AnimationClipMappers != null)
                     {
                         // Sort the mappers by priority (CheckingOrder) and apply the first that modifies the clips
-                        Array.Sort(assetLoaderContext.Options.AnimationClipMappers, (a, b) => a.CheckingOrder > b.CheckingOrder ? -1 : 1);
+                        Array.Sort(assetLoaderContext.Options.AnimationClipMappers, (a, b) => b.CheckingOrder.CompareTo(a.CheckingOrder));
                         foreach (var animationClipMapper in assetLoaderContext.Options.AnimationClipMappers)
                         {
                             animationClips = animationClipMapper.MapArray(assetLoaderContext, animationClips);
@@ -2306,7 +2358,7 @@ namespace TriLibCore
                     for (var i = 0; i < animationClips.Length; i++)
                     {
                         var animationClip = animationClips[i];
-                        assetLoaderContext.Allocations.Add(animationClip);
+                        assetLoaderContext.AddAllocation(animationClip);
                     }
                 }
             }

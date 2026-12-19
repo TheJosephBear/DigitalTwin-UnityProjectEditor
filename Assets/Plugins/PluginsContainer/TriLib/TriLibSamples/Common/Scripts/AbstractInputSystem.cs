@@ -13,6 +13,8 @@ namespace TriLibCore.Samples
     /// </summary>
     public class AbstractInputSystem : MonoBehaviour
     {
+        private const float MouseDeltaScale = 0.1f;
+
         /// <summary>
         /// Holds the last distance between two touch points on mobile, 
         /// used to simulate a scroll/pinch gesture.
@@ -27,8 +29,8 @@ namespace TriLibCore.Samples
         /// The mouse button index:  
         /// <list type="bullet">
         /// <item>0 = Left Button</item>
-        /// <item>1 = Right Button (legacy mode) / Middle Button (new input system)</item>
-        /// <item>2 = Middle Button (legacy mode) / Right Button (new input system)</item>
+        /// <item>1 = Right Button</item>
+        /// <item>2 = Middle Button</item>
         /// </list>
         /// Note: On some mobile devices with multi-touch, index=2 can be forced true when multiple touches are present.
         /// </param>
@@ -69,8 +71,8 @@ namespace TriLibCore.Samples
         /// The mouse button index:  
         /// <list type="bullet">
         /// <item>0 = Left Button</item>
-        /// <item>1 = Middle Button (legacy mode) / Right Button (new input system)</item>
-        /// <item>2 = Right Button (legacy mode) / Middle Button (new input system)</item>
+        /// <item>1 = Right Button</item>
+        /// <item>2 = Middle Button</item>
         /// </list>
         /// </param>
         /// <returns>
@@ -86,9 +88,9 @@ namespace TriLibCore.Samples
                     case 0:
                         return Mouse.current.leftButton.wasPressedThisFrame;
                     case 1:
-                        return Mouse.current.middleButton.wasPressedThisFrame;
-                    case 2:
                         return Mouse.current.rightButton.wasPressedThisFrame;
+                    case 2:
+                        return Mouse.current.middleButton.wasPressedThisFrame;
                 }
             }
             return false;
@@ -115,23 +117,23 @@ namespace TriLibCore.Samples
             switch (axisName)
             {
                 case "Mouse X":
-                    return Mouse.current != null ? Mouse.current.delta.x.ReadValue() : 0f;
+                    return Mouse.current != null ? Mouse.current.delta.x.ReadValue() * MouseDeltaScale : 0f;
                 case "Mouse Y":
-                    return Mouse.current != null ? Mouse.current.delta.y.ReadValue() : 0f;
+                    return Mouse.current != null ? Mouse.current.delta.y.ReadValue() * MouseDeltaScale : 0f;
                 case "Horizontal":
                     if (Keyboard.current == null)
                     {
                         return 0f;
                     }
-                    return Keyboard.current.leftArrowKey.isPressed ? -1f :
-                           Keyboard.current.rightArrowKey.isPressed ? 1f : 0f;
+                    return Keyboard.current.leftArrowKey.isPressed || Keyboard.current.aKey.isPressed ? -1f :
+                           Keyboard.current.rightArrowKey.isPressed || Keyboard.current.dKey.isPressed ? 1f : 0f;
                 case "Vertical":
                     if (Keyboard.current == null)
                     {
                         return 0f;
                     }
-                    return Keyboard.current.downArrowKey.isPressed ? -1f :
-                           Keyboard.current.upArrowKey.isPressed ? 1f : 0f;
+                    return Keyboard.current.downArrowKey.isPressed || Keyboard.current.sKey.isPressed ? -1f :
+                           Keyboard.current.upArrowKey.isPressed || Keyboard.current.wKey.isPressed ? 1f : 0f;
                 default:
                     return 0f;
             }

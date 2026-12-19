@@ -19,88 +19,72 @@ namespace LibTessDotNet
         //    return new Vector3(vertex.X, vertex.Y, vertex.Z);
         //}
 
-        public static void Tesselate(IList<ContourVertex> contourVertices, AssetLoaderContext assetLoaderContext, IGeometry geometry, IGeometryGroup geometryGroup, bool counterClockwise = false)
+        /// <summary>
+        /// Tessellates a polygon and adds the resulting triangles to the given geometry.
+        /// </summary>
+        /// <param name="pool">Pool the tessellator takes its working set from.
+        /// thread. When null, a pool is created for this call alone.</param>
+        public static void Tesselate(IList<ContourVertex> contourVertices, AssetLoaderContext assetLoaderContext, IGeometry geometry, IGeometryGroup geometryGroup, bool counterClockwise = false, IPool pool = null)
         {
             if (assetLoaderContext.Options.DisableTesselation)
             {
                 return;
             }
-            var tess = new Tess();
+            if (contourVertices.Count == 3)
+            {
+                AddTriangle(assetLoaderContext,
+                    geometry,
+                    geometryGroup,
+                    (IVertexData)contourVertices[0].Data,
+                    (IVertexData)contourVertices[1].Data,
+                    (IVertexData)contourVertices[2].Data,
+                    counterClockwise);
+                return;
+            }
+            var tess = new Tess(pool ?? new DefaultPool());
             tess.AddContour(contourVertices);
             tess.Tessellate(WindingRule.EvenOdd, ElementType.Polygons, 3, CombineCallback);
             for (var j = 0; j < tess.ElementCount; j++)
             {
                 var baseIndex = j * 3;
-                var v1 = (IVertexData)tess.Vertices[tess.Elements[baseIndex]].Data;
-                var v2 = (IVertexData)tess.Vertices[tess.Elements[baseIndex + 1]].Data;
-                var v3 = (IVertexData)tess.Vertices[tess.Elements[baseIndex + 2]].Data;
-                if (counterClockwise)
-                {
-                    geometry.AddVertex(assetLoaderContext,
-                        originalVertexIndex: v3.GetVertexIndex(geometryGroup),
-                        position: v3.GetPosition(geometryGroup),
-                        normal: v3.GetNormal(geometryGroup),
-                        tangent: v3.GetTangent(geometryGroup),
-                        color: v3.GetColor(geometryGroup),
-                        uv0: v3.GetUV1(geometryGroup),
-                        uv1: v3.GetUV2(geometryGroup),
-                        uv2: v3.GetUV3(geometryGroup),
-                        uv3: v3.GetUV4(geometryGroup), boneWeight: v3.GetBoneWeight(geometryGroup));
-                    geometry.AddVertex(assetLoaderContext,
-                        originalVertexIndex: v2.GetVertexIndex(geometryGroup),
-                        position: v2.GetPosition(geometryGroup),
-                        normal: v2.GetNormal(geometryGroup),
-                        tangent: v2.GetTangent(geometryGroup),
-                        color: v2.GetColor(geometryGroup),
-                        uv0: v2.GetUV1(geometryGroup),
-                        uv1: v2.GetUV2(geometryGroup),
-                        uv2: v2.GetUV3(geometryGroup),
-                        uv3: v2.GetUV4(geometryGroup), boneWeight: v2.GetBoneWeight(geometryGroup));
-                    geometry.AddVertex(assetLoaderContext,
-                        originalVertexIndex: v1.GetVertexIndex(geometryGroup),
-                        position: v1.GetPosition(geometryGroup),
-                        normal: v1.GetNormal(geometryGroup),
-                        tangent: v1.GetTangent(geometryGroup),
-                        color: v1.GetColor(geometryGroup),
-                        uv0: v1.GetUV1(geometryGroup),
-                        uv1: v1.GetUV2(geometryGroup),
-                        uv2: v1.GetUV3(geometryGroup),
-                        uv3: v1.GetUV4(geometryGroup), boneWeight: v1.GetBoneWeight(geometryGroup));
-                }
-                else
-                {
-                    geometry.AddVertex(assetLoaderContext,
-                       originalVertexIndex: v1.GetVertexIndex(geometryGroup),
-                       position: v1.GetPosition(geometryGroup),
-                       normal: v1.GetNormal(geometryGroup),
-                       tangent: v1.GetTangent(geometryGroup),
-                       color: v1.GetColor(geometryGroup),
-                       uv0: v1.GetUV1(geometryGroup),
-                       uv1: v1.GetUV2(geometryGroup),
-                       uv2: v1.GetUV3(geometryGroup),
-                       uv3: v1.GetUV4(geometryGroup), boneWeight: v1.GetBoneWeight(geometryGroup));
-                    geometry.AddVertex(assetLoaderContext,
-                        originalVertexIndex: v2.GetVertexIndex(geometryGroup),
-                        position: v2.GetPosition(geometryGroup),
-                        normal: v2.GetNormal(geometryGroup),
-                        tangent: v2.GetTangent(geometryGroup),
-                        color: v2.GetColor(geometryGroup),
-                        uv0: v2.GetUV1(geometryGroup),
-                        uv1: v2.GetUV2(geometryGroup),
-                        uv2: v2.GetUV3(geometryGroup),
-                        uv3: v2.GetUV4(geometryGroup), boneWeight: v2.GetBoneWeight(geometryGroup));
-                    geometry.AddVertex(assetLoaderContext,
-                        originalVertexIndex: v3.GetVertexIndex(geometryGroup),
-                        position: v3.GetPosition(geometryGroup),
-                        normal: v3.GetNormal(geometryGroup),
-                        tangent: v3.GetTangent(geometryGroup),
-                        color: v3.GetColor(geometryGroup),
-                        uv0: v3.GetUV1(geometryGroup),
-                        uv1: v3.GetUV2(geometryGroup),
-                        uv2: v3.GetUV3(geometryGroup),
-                        uv3: v3.GetUV4(geometryGroup), boneWeight: v3.GetBoneWeight(geometryGroup));
-                }
+                AddTriangle(assetLoaderContext,
+                    geometry,
+                    geometryGroup,
+                    (IVertexData)tess.Vertices[tess.Elements[baseIndex]].Data,
+                    (IVertexData)tess.Vertices[tess.Elements[baseIndex + 1]].Data,
+                    (IVertexData)tess.Vertices[tess.Elements[baseIndex + 2]].Data,
+                    counterClockwise);
             }
+        }
+
+        private static void AddTriangle(AssetLoaderContext assetLoaderContext, IGeometry geometry, IGeometryGroup geometryGroup, IVertexData v1, IVertexData v2, IVertexData v3, bool counterClockwise)
+        {
+            if (counterClockwise)
+            {
+                AddVertex(assetLoaderContext, geometry, geometryGroup, v3);
+                AddVertex(assetLoaderContext, geometry, geometryGroup, v2);
+                AddVertex(assetLoaderContext, geometry, geometryGroup, v1);
+            }
+            else
+            {
+                AddVertex(assetLoaderContext, geometry, geometryGroup, v1);
+                AddVertex(assetLoaderContext, geometry, geometryGroup, v2);
+                AddVertex(assetLoaderContext, geometry, geometryGroup, v3);
+            }
+        }
+
+        private static void AddVertex(AssetLoaderContext assetLoaderContext, IGeometry geometry, IGeometryGroup geometryGroup, IVertexData vertexData)
+        {
+            geometry.AddVertex(assetLoaderContext,
+                originalVertexIndex: vertexData.GetVertexIndex(geometryGroup),
+                position: vertexData.GetPosition(geometryGroup),
+                normal: vertexData.GetNormal(geometryGroup),
+                tangent: vertexData.GetTangent(geometryGroup),
+                color: vertexData.GetColor(geometryGroup),
+                uv0: vertexData.GetUV1(geometryGroup),
+                uv1: vertexData.GetUV2(geometryGroup),
+                uv2: vertexData.GetUV3(geometryGroup),
+                uv3: vertexData.GetUV4(geometryGroup), boneWeight: vertexData.GetBoneWeight(geometryGroup));
         }
 
         private static object CombineCallback(Vec3 position, object[] data, float[] weights)

@@ -22,9 +22,11 @@ namespace TriLibCore.Samples
                 var materials = meshRenderer.materials;
                 for (var i = 0; i < materials.Length; i++)
                 {
-                    var color = meshRenderer.sharedMaterials[i].color;
+                    var existingMaterial = meshRenderer.sharedMaterials[i];
                     materials[i] = Instantiate(materialMapper.MaterialPreset);
-                    materials[i].color = color;
+                    materials[i].CopyPropertiesFromMaterial(existingMaterial);
+                    materials[i].mainTexture = existingMaterial.mainTexture;
+                    materials[i].color = existingMaterial.color;
                 }
 
                 meshRenderer.materials = materials;
@@ -37,9 +39,11 @@ namespace TriLibCore.Samples
                 var materials = skinnedMeshRenderer.materials;
                 for (var i = 0; i < materials.Length; i++)
                 {
-                    var color = skinnedMeshRenderer.sharedMaterials[i].color;
+                    var existingMaterial = skinnedMeshRenderer.sharedMaterials[i];
                     materials[i] = Instantiate(materialMapper.MaterialPreset);
-                    materials[i].color = color;
+                    materials[i].CopyPropertiesFromMaterial(existingMaterial);
+                    materials[i].mainTexture = existingMaterial.mainTexture;
+                    materials[i].color = existingMaterial.color;
                 }
 
                 skinnedMeshRenderer.materials = materials;

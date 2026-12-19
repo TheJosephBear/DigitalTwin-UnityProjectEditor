@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using TriLibCore.Geometries;
 using TriLibCore.Interfaces;
 using UnityEngine;
@@ -275,7 +276,7 @@ namespace TriLibCore.Utils
         /// Represents a unique key for a vertex based on its approximate position, 
         /// used for grouping vertices with similar or identical coordinates.
         /// </summary>
-        private struct VertexKey
+        private struct VertexKey : IEquatable<VertexKey>
         {
             private readonly long _x;
             private readonly long _y;
@@ -297,10 +298,15 @@ namespace TriLibCore.Utils
             }
 
             /// <inheritdoc />
+            public bool Equals(VertexKey other)
+            {
+                return _x == other._x && _y == other._y && _z == other._z;
+            }
+
+            /// <inheritdoc />
             public override bool Equals(object obj)
             {
-                var key = (VertexKey)obj;
-                return _x == key._x && _y == key._y && _z == key._z;
+                return obj is VertexKey key && Equals(key);
             }
 
             /// <inheritdoc />

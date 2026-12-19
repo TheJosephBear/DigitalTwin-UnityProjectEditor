@@ -71,12 +71,13 @@ namespace TriLibCore.Gltf
             }
 
             var data = new List<float>(dataCount);
-            var sparseValues = new Dictionary<int, float>(dataCount);
+            Dictionary<int, float> sparseValues = null;
             if (accessor.TryGetChildValueAsInt(_bufferView_token, out var bufferViewIndex, _temporaryString))
             {
                 if (accessor.TryGetChildWithKey(_sparse_token, out var sparse))
                 {
                     var sparseCount = sparse.GetChildValueAsInt(_count_token, _temporaryString, 0);
+                    sparseValues = new Dictionary<int, float>(sparseCount);
                     var indices = ConvertAccessorDataInt(sparse.GetChildWithKey(_indices_token), SCALAR, sparseCount);
                     var values = ConvertAccessorDataFloat(sparse.GetChildWithKey(_values_token), false, accessorType, sparseCount);
                     for (var i = 0; i < indices.Count; i++)
@@ -86,6 +87,8 @@ namespace TriLibCore.Gltf
                 }
 
                 GetBufferViewData(bufferViewIndex, accessorByteOffset, out var bufferData, out var index, out var bufferViewByteStride, out var bufferViewByteOffset);
+                var accessorStride = bufferViewByteStride != 0 ? bufferViewByteStride : calculatedStride;
+                OpenAccessorWindow(bufferData, index, (accessorCount - 1) * accessorStride + calculatedStride, accessorStride);
                 if (rawData)
                 {
                     for (var elementIndex = 0; elementIndex < accessorCount; elementIndex++)
@@ -93,7 +96,7 @@ namespace TriLibCore.Gltf
                         var initialIndex = index;
                         for (var j = 0; j < subDataCount; j++)
                         {
-                            var elementData = sparseValues.TryGetValue(elementIndex, out var value) ? value : ReadAccessorElementFloat(bufferData, accessorComponentType, accessorNormalized, ref index, j);
+                            var elementData = sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value) ? value : ReadAccessorElementFloat(bufferData, accessorComponentType, accessorNormalized, ref index, j);
                             data.Add(elementData);
                         }
 
@@ -110,7 +113,7 @@ namespace TriLibCore.Gltf
                         {
                             case SCALAR:
                                 {
-                                    var elementData = sparseValues.TryGetValue(elementIndex, out var value) ? value : ReadAccessorElementFloat(bufferData, accessorComponentType, accessorNormalized, ref index, 0);
+                                    var elementData = sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value) ? value : ReadAccessorElementFloat(bufferData, accessorComponentType, accessorNormalized, ref index, 0);
                                     if (min.Valid || max.Valid)
                                     {
                                         elementData = ClampValueFloat(elementData, min, max, 0, accessorComponentType, accessorNormalized);
@@ -138,12 +141,13 @@ namespace TriLibCore.Gltf
             }
 
             var data = new List<int>(dataCount);
-            var sparseValues = new Dictionary<int, int>(dataCount);
+            Dictionary<int, int> sparseValues = null;
             if (accessor.TryGetChildValueAsInt(_bufferView_token, out var bufferViewIndex, _temporaryString))
             {
                 if (accessor.TryGetChildWithKey(_sparse_token, out var sparse))
                 {
                     var sparseCount = sparse.GetChildValueAsInt(_count_token, _temporaryString, 0);
+                    sparseValues = new Dictionary<int, int>(sparseCount);
                     var indices = ConvertAccessorDataInt(sparse.GetChildWithKey(_indices_token), SCALAR, sparseCount);
                     var values = ConvertAccessorDataInt(sparse.GetChildWithKey(_values_token), accessorType, sparseCount);
                     for (var i = 0; i < indices.Count; i++)
@@ -153,10 +157,12 @@ namespace TriLibCore.Gltf
                 }
 
                 GetBufferViewData(bufferViewIndex, accessorByteOffset, out var bufferData, out var index, out var bufferViewByteStride, out var bufferViewByteOffset);
+                var accessorStride = bufferViewByteStride != 0 ? bufferViewByteStride : calculatedStride;
+                OpenAccessorWindow(bufferData, index, (accessorCount - 1) * accessorStride + calculatedStride, accessorStride);
                 for (var elementIndex = 0; elementIndex < accessorCount; elementIndex++)
                 {
                     var initialIndex = index;
-                    var elementData = sparseValues.TryGetValue(elementIndex, out var value) ? value : ReadAccessorElementInt(bufferData, accessorComponentType, ref index, 0);
+                    var elementData = sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value) ? value : ReadAccessorElementInt(bufferData, accessorComponentType, ref index, 0);
                     if (min.Valid || max.Valid)
                     {
                         elementData = ClampValueInt(elementData, min, max, 0);
@@ -181,12 +187,13 @@ namespace TriLibCore.Gltf
             }
 
             var data = new List<Color>(dataCount);
-            var sparseValues = new Dictionary<int, Color>(dataCount);
+            Dictionary<int, Color> sparseValues = null;
             if (accessor.TryGetChildValueAsInt(_bufferView_token, out var bufferViewIndex, _temporaryString))
             {
                 if (accessor.TryGetChildWithKey(_sparse_token, out var sparse))
                 {
                     var sparseCount = sparse.GetChildValueAsInt(_count_token, _temporaryString, 0);
+                    sparseValues = new Dictionary<int, Color>(sparseCount);
                     var indices = ConvertAccessorDataInt(sparse.GetChildWithKey(_indices_token), SCALAR, sparseCount);
                     var values = ConvertAccessorDataColor(sparse.GetChildWithKey(_values_token), accessorType, sparseCount);
                     for (var i = 0; i < indices.Count; i++)
@@ -196,6 +203,8 @@ namespace TriLibCore.Gltf
                 }
 
                 GetBufferViewData(bufferViewIndex, accessorByteOffset, out var bufferData, out var index, out var bufferViewByteStride, out var bufferViewByteOffset);
+                var accessorStride = bufferViewByteStride != 0 ? bufferViewByteStride : calculatedStride;
+                OpenAccessorWindow(bufferData, index, (accessorCount - 1) * accessorStride + calculatedStride, accessorStride);
                 for (var elementIndex = 0; elementIndex < accessorCount; elementIndex++)
                 {
                     var initialIndex = index;
@@ -204,7 +213,7 @@ namespace TriLibCore.Gltf
                         case VEC2:
                             {
                                 Vector2 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = new Vector2(value.r, value.g);
                                 }
@@ -227,7 +236,7 @@ namespace TriLibCore.Gltf
                         case VEC3:
                             {
                                 Vector3 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = new Vector3(value.r, value.g, value.b);
                                 }
@@ -252,7 +261,7 @@ namespace TriLibCore.Gltf
                         case VEC4:
                             {
                                 Vector4 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector4)(value);
                                 }
@@ -294,12 +303,13 @@ namespace TriLibCore.Gltf
             }
 
             var data = new List<Vector2>(dataCount);
-            var sparseValues = new Dictionary<int, Vector2>(dataCount);
+            Dictionary<int, Vector2> sparseValues = null;
             if (accessor.TryGetChildValueAsInt(_bufferView_token, out var bufferViewIndex, _temporaryString))
             {
                 if (accessor.TryGetChildWithKey(_sparse_token, out var sparse))
                 {
                     var sparseCount = sparse.GetChildValueAsInt(_count_token, _temporaryString, 0);
+                    sparseValues = new Dictionary<int, Vector2>(sparseCount);
                     var indices = ConvertAccessorDataInt(sparse.GetChildWithKey(_indices_token), SCALAR, sparseCount);
                     var values = ConvertAccessorDataVector2(sparse.GetChildWithKey(_values_token), false, accessorType, sparseCount);
                     for (var i = 0; i < indices.Count; i++)
@@ -309,6 +319,8 @@ namespace TriLibCore.Gltf
                 }
 
                 GetBufferViewData(bufferViewIndex, accessorByteOffset, out var bufferData, out var index, out var bufferViewByteStride, out var bufferViewByteOffset);
+                var accessorStride = bufferViewByteStride != 0 ? bufferViewByteStride : calculatedStride;
+                OpenAccessorWindow(bufferData, index, (accessorCount - 1) * accessorStride + calculatedStride, accessorStride);
                 for (var elementIndex = 0; elementIndex < accessorCount; elementIndex++)
                 {
                     var initialIndex = index;
@@ -317,7 +329,7 @@ namespace TriLibCore.Gltf
                         case VEC2:
                             {
                                 Vector2 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector2)(value);
                                 }
@@ -345,7 +357,7 @@ namespace TriLibCore.Gltf
                         case VEC3:
                             {
                                 Vector3 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector3)(value);
                                 }
@@ -370,7 +382,7 @@ namespace TriLibCore.Gltf
                         case VEC4:
                             {
                                 Vector4 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector4)(value);
                                 }
@@ -412,11 +424,12 @@ namespace TriLibCore.Gltf
             }
 
             var data = new List<Vector3>(dataCount);
-            var sparseValues = new Dictionary<int, Vector3>(dataCount);
+            Dictionary<int, Vector3> sparseValues = null;
 
             if (accessor.TryGetChildWithKey(_sparse_token, out var sparse))
             {
                 var sparseCount = sparse.GetChildValueAsInt(_count_token, _temporaryString, 0);
+                sparseValues = new Dictionary<int, Vector3>(sparseCount);
                 var indices = ConvertAccessorDataInt(sparse.GetChildWithKey(_indices_token), SCALAR, sparseCount);
                 var values = ConvertAccessorDataVector3(sparse.GetChildWithKey(_values_token), false, false, accessorType, sparseCount);
                 for (var i = 0; i < indices.Count; i++)
@@ -428,6 +441,8 @@ namespace TriLibCore.Gltf
             if (accessor.TryGetChildValueAsInt(_bufferView_token, out var bufferViewIndex, _temporaryString))
             {
                 GetBufferViewData(bufferViewIndex, accessorByteOffset, out var bufferData, out var index, out var bufferViewByteStride, out var bufferViewByteOffset);
+                var accessorStride = bufferViewByteStride != 0 ? bufferViewByteStride : calculatedStride;
+                OpenAccessorWindow(bufferData, index, (accessorCount - 1) * accessorStride + calculatedStride, accessorStride);
                 for (var elementIndex = 0; elementIndex < accessorCount; elementIndex++)
                 {
                     var initialIndex = index;
@@ -436,7 +451,7 @@ namespace TriLibCore.Gltf
                         case VEC2:
                             {
                                 Vector2 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector2)(value);
                                 }
@@ -459,7 +474,7 @@ namespace TriLibCore.Gltf
                         case VEC3:
                             {
                                 Vector3 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector3)(value);
                                 }
@@ -495,7 +510,7 @@ namespace TriLibCore.Gltf
                         case VEC4:
                             {
                                 Vector4 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector4)(value);
                                 }
@@ -539,7 +554,7 @@ namespace TriLibCore.Gltf
                         case VEC2:
                             {
                                 Vector2 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector2)(value);
                                 }
@@ -562,7 +577,7 @@ namespace TriLibCore.Gltf
                         case VEC3:
                             {
                                 Vector3 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector3)(value);
                                 }
@@ -598,7 +613,7 @@ namespace TriLibCore.Gltf
                         case VEC4:
                             {
                                 Vector4 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector4)(value);
                                 }
@@ -642,12 +657,13 @@ namespace TriLibCore.Gltf
             }
 
             var data = new List<Vector4Int>(dataCount);
-            var sparseValues = new Dictionary<int, Vector4Int>(dataCount);
+            Dictionary<int, Vector4Int> sparseValues = null;
             if (accessor.TryGetChildValueAsInt(_bufferView_token, out var bufferViewIndex, _temporaryString))
             {
                 if (accessor.TryGetChildWithKey(_sparse_token, out var sparse))
                 {
                     var sparseCount = sparse.GetChildValueAsInt(_count_token, _temporaryString, 0);
+                    sparseValues = new Dictionary<int, Vector4Int>(sparseCount);
                     var indices = ConvertAccessorDataInt(sparse.GetChildWithKey(_indices_token), SCALAR, sparseCount);
                     var values = ConvertAccessorDataVector4Int(sparse.GetChildWithKey(_values_token), accessorType, sparseCount);
                     for (var i = 0; i < indices.Count; i++)
@@ -657,6 +673,8 @@ namespace TriLibCore.Gltf
                 }
 
                 GetBufferViewData(bufferViewIndex, accessorByteOffset, out var bufferData, out var index, out var bufferViewByteStride, out var bufferViewByteOffset);
+                var accessorStride = bufferViewByteStride != 0 ? bufferViewByteStride : calculatedStride;
+                OpenAccessorWindow(bufferData, index, (accessorCount - 1) * accessorStride + calculatedStride, accessorStride);
                 for (var elementIndex = 0; elementIndex < accessorCount; elementIndex++)
                 {
                     var initialIndex = index;
@@ -665,7 +683,7 @@ namespace TriLibCore.Gltf
                         case VEC2:
                             {
                                 Vector2 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector2)(value);
                                 }
@@ -688,7 +706,7 @@ namespace TriLibCore.Gltf
                         case VEC3:
                             {
                                 Vector3 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector3)(value);
                                 }
@@ -713,7 +731,7 @@ namespace TriLibCore.Gltf
                         case VEC4:
                             {
                                 Vector4Int elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector4Int)(value);
                                 }
@@ -755,12 +773,13 @@ namespace TriLibCore.Gltf
             }
 
             var data = new List<Matrix4x4>(dataCount);
-            var sparseValues = new Dictionary<int, Matrix4x4>(dataCount);
+            Dictionary<int, Matrix4x4> sparseValues = null;
             if (accessor.TryGetChildValueAsInt(_bufferView_token, out var bufferViewIndex, _temporaryString))
             {
                 if (accessor.TryGetChildWithKey(_sparse_token, out var sparse))
                 {
                     var sparseCount = sparse.GetChildValueAsInt(_count_token, _temporaryString, 0);
+                    sparseValues = new Dictionary<int, Matrix4x4>(sparseCount);
                     var indices = ConvertAccessorDataInt(sparse.GetChildWithKey(_indices_token), SCALAR, sparseCount);
                     var values = ConvertAccessorDataMatrix4x4(sparse.GetChildWithKey(_values_token), false, accessorType, sparseCount);
                     for (var i = 0; i < indices.Count; i++)
@@ -770,6 +789,8 @@ namespace TriLibCore.Gltf
                 }
 
                 GetBufferViewData(bufferViewIndex, accessorByteOffset, out var bufferData, out var index, out var bufferViewByteStride, out var bufferViewByteOffset);
+                var accessorStride = bufferViewByteStride != 0 ? bufferViewByteStride : calculatedStride;
+                OpenAccessorWindow(bufferData, index, (accessorCount - 1) * accessorStride + calculatedStride, accessorStride);
                 for (var elementIndex = 0; elementIndex < accessorCount; elementIndex++)
                 {
                     var initialIndex = index;
@@ -778,7 +799,7 @@ namespace TriLibCore.Gltf
                         case MAT4:
                             {
                                 Matrix4x4 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Matrix4x4)(value);
                                 }
@@ -942,33 +963,177 @@ namespace TriLibCore.Gltf
             return 0;
         }
 
+        /// <summary>
+        /// The size of the accessor window buffer.
+        /// </summary>
+        private const int AccessorWindowBytes = 1 << 20;
+
+        private byte[] _accessorWindow;
+        private StreamChunk _accessorWindowChunk;
+        private int _accessorWindowStart;
+        private int _accessorWindowLength;
+        private int _accessorWindowEnd;
+
+        /// <summary>
+        /// Points the window at the byte range an accessor is about to walk, and loads its start.
+        /// </summary>
+        /// <param name="bufferData">The buffer the accessor reads from.</param>
+        /// <param name="startIndex">The index of the first byte the accessor reads.</param>
+        /// <param name="byteCount">The number of bytes the accessor walks.</param>
+        /// <param name="stride">The number of bytes between one element and the next.</param>
+        private void OpenAccessorWindow(StreamChunk bufferData, int startIndex, int byteCount, int stride)
+        {
+            _accessorWindowChunk = null;
+            _accessorWindowLength = 0;
+            if (bufferData == null || bufferData.BaseStream == null || startIndex < 0 || byteCount <= 0)
+            {
+                return;
+            }
+
+            if (stride > AccessorWindowBytes / 4)
+            {
+                return;
+            }
+
+            if (_accessorWindow == null)
+            {
+                _accessorWindow = new byte[AccessorWindowBytes];
+            }
+
+            _accessorWindowChunk = bufferData;
+            _accessorWindowEnd = startIndex + byteCount;
+            FillAccessorWindow(startIndex);
+        }
+
+        /// <summary>
+        /// Loads the window with the bytes starting at the given index.
+        /// </summary>
+        /// <param name="index">The index of the first byte to load.</param>
+        private void FillAccessorWindow(int index)
+        {
+            var count = Math.Min(AccessorWindowBytes, _accessorWindowEnd - index);
+            if (count <= 0)
+            {
+                _accessorWindowLength = 0;
+                return;
+            }
+
+            _accessorWindowChunk.Position = index;
+            var read = 0;
+            while (read < count)
+            {
+                var got = _accessorWindowChunk.Read(_accessorWindow, read, count - read);
+                if (got <= 0)
+                {
+                    break;
+                }
+                read += got;
+            }
+
+            if (read < count)
+            {
+                Array.Clear(_accessorWindow, read, count - read);
+            }
+
+            _accessorWindowStart = index;
+            _accessorWindowLength = count;
+        }
+
+        /// <summary>
+        /// Determines whether the window holds the bytes at the given index.
+        /// </summary>
+        /// <param name="bufferData">The buffer being read.</param>
+        /// <param name="index">The index of the first byte wanted.</param>
+        /// <param name="size">The number of bytes wanted.</param>
+        /// <param name="offset">Receives the position of those bytes inside the window.</param>
+        /// <returns><see langword="true"/> when the window covers them; otherwise, <see langword="false"/>.</returns>
+        private bool TryGetWindowOffset(StreamChunk bufferData, int index, int size, out int offset)
+        {
+            if (!ReferenceEquals(_accessorWindowChunk, bufferData))
+            {
+                offset = 0;
+                return false;
+            }
+
+            offset = index - _accessorWindowStart;
+            if (offset >= 0 && offset + size <= _accessorWindowLength)
+            {
+                return true;
+            }
+
+            if (index >= 0 && index + size <= _accessorWindowEnd)
+            {
+                FillAccessorWindow(index);
+                offset = index - _accessorWindowStart;
+                return offset >= 0 && offset + size <= _accessorWindowLength;
+            }
+
+            offset = 0;
+            return false;
+        }
+
+        private byte ReadAccessorByte(StreamChunk bufferData, int index)
+        {
+            return TryGetWindowOffset(bufferData, index, sizeof(byte), out var offset)
+                ? _accessorWindow[offset]
+                : bufferData[index];
+        }
+
+        private short ReadAccessorInt16(StreamChunk bufferData, int index)
+        {
+            return TryGetWindowOffset(bufferData, index, sizeof(short), out var offset)
+                ? BitConverter.ToInt16(_accessorWindow, offset)
+                : BitConverter.ToInt16(bufferData.ToBytes(_tempBytes8, index), 0);
+        }
+
+        private ushort ReadAccessorUInt16(StreamChunk bufferData, int index)
+        {
+            return TryGetWindowOffset(bufferData, index, sizeof(ushort), out var offset)
+                ? BitConverter.ToUInt16(_accessorWindow, offset)
+                : BitConverter.ToUInt16(bufferData.ToBytes(_tempBytes8, index), 0);
+        }
+
+        private uint ReadAccessorUInt32(StreamChunk bufferData, int index)
+        {
+            return TryGetWindowOffset(bufferData, index, sizeof(uint), out var offset)
+                ? BitConverter.ToUInt32(_accessorWindow, offset)
+                : BitConverter.ToUInt32(bufferData.ToBytes(_tempBytes8, index), 0);
+        }
+
+        private float ReadAccessorSingle(StreamChunk bufferData, int index)
+        {
+            return TryGetWindowOffset(bufferData, index, sizeof(float), out var offset)
+                ? BitConverter.ToSingle(_accessorWindow, offset)
+                : BitConverter.ToSingle(bufferData.ToBytes(_tempBytes8, index), 0);
+        }
+
         private int ReadAccessorElementInt(StreamChunk bufferData, int accessorComponentType, ref int index, int elementIndex)
         {
             int data;
             switch (accessorComponentType)
             {
                 case BYTE:
-                    data = (sbyte)bufferData[index];
+                    data = (sbyte)ReadAccessorByte(bufferData, index);
                     index++;
                     break;
                 case UNSIGNED_BYTE:
-                    data = bufferData[index];
+                    data = ReadAccessorByte(bufferData, index);
                     index++;
                     break;
                 case SHORT:
-                    data = BitConverter.ToInt16(bufferData.ToBytes(_tempBytes8, index), 0);
+                    data = ReadAccessorInt16(bufferData, index);
                     index += sizeof(short);
                     break;
                 case UNSIGNED_SHORT:
-                    data = BitConverter.ToUInt16(bufferData.ToBytes(_tempBytes8, index), 0);
+                    data = ReadAccessorUInt16(bufferData, index);
                     index += sizeof(ushort);
                     break;
                 case UNSIGNED_INT:
-                    data = (int)BitConverter.ToUInt32(bufferData.ToBytes(_tempBytes8, index), 0);
+                    data = (int)ReadAccessorUInt32(bufferData, index);
                     index += sizeof(uint);
                     break;
                 default:
-                    data = (int)BitConverter.ToSingle(bufferData.ToBytes(_tempBytes8, index), 0);
+                    data = (int)ReadAccessorSingle(bufferData, index);
                     index += sizeof(float);
                     break;
             }
@@ -982,27 +1147,39 @@ namespace TriLibCore.Gltf
             switch (accessorComponentType)
             {
                 case BYTE:
-                    data = accessorNormalized ? Mathf.Max((sbyte)bufferData[index] / (float)sbyte.MaxValue, -1f) : (sbyte)bufferData[index];
-                    index++;
-                    break;
+                    {
+                        var raw = (sbyte)ReadAccessorByte(bufferData, index);
+                        data = accessorNormalized ? Mathf.Max(raw / (float)sbyte.MaxValue, -1f) : raw;
+                        index++;
+                        break;
+                    }
                 case UNSIGNED_BYTE:
-                    data = accessorNormalized ? bufferData[index] / (float)byte.MaxValue : bufferData[index];
-                    index++;
-                    break;
+                    {
+                        var raw = ReadAccessorByte(bufferData, index);
+                        data = accessorNormalized ? raw / (float)byte.MaxValue : raw;
+                        index++;
+                        break;
+                    }
                 case SHORT:
-                    data = accessorNormalized ? Mathf.Max(BitConverter.ToInt16(bufferData.ToBytes(_tempBytes8, index), 0) / (float)short.MaxValue, -1f) : BitConverter.ToInt16(bufferData.ToBytes(_tempBytes8, index), 0);
-                    index += sizeof(short);
-                    break;
+                    {
+                        var raw = ReadAccessorInt16(bufferData, index);
+                        data = accessorNormalized ? Mathf.Max(raw / (float)short.MaxValue, -1f) : raw;
+                        index += sizeof(short);
+                        break;
+                    }
                 case UNSIGNED_SHORT:
-                    data = accessorNormalized ? BitConverter.ToUInt16(bufferData.ToBytes(_tempBytes8, index), 0) / (float)ushort.MaxValue : BitConverter.ToUInt16(bufferData.ToBytes(_tempBytes8, index), 0);
-                    index += sizeof(ushort);
-                    break;
+                    {
+                        var raw = ReadAccessorUInt16(bufferData, index);
+                        data = accessorNormalized ? raw / (float)ushort.MaxValue : raw;
+                        index += sizeof(ushort);
+                        break;
+                    }
                 case UNSIGNED_INT:
-                    data = BitConverter.ToUInt32(bufferData.ToBytes(_tempBytes8, index), 0);
+                    data = ReadAccessorUInt32(bufferData, index);
                     index += sizeof(uint);
                     break;
                 default:
-                    data = BitConverter.ToSingle(bufferData.ToBytes(_tempBytes8, index), 0);
+                    data = ReadAccessorSingle(bufferData, index);
                     index += sizeof(float);
                     break;
             }
@@ -1017,12 +1194,13 @@ namespace TriLibCore.Gltf
                 return null;
             }
             var data = new List<Vector4>(dataCount);
-            var sparseValues = new Dictionary<int, Vector4>(dataCount);
+            Dictionary<int, Vector4> sparseValues = null;
             if (accessor.TryGetChildValueAsInt(_bufferView_token, out var bufferViewIndex, _temporaryString))
             {
                 if (accessor.TryGetChildWithKey(_sparse_token, out var sparse))
                 {
                     var sparseCount = sparse.GetChildValueAsInt(_count_token, _temporaryString, 0);
+                    sparseValues = new Dictionary<int, Vector4>(sparseCount);
                     var indices = ConvertAccessorDataInt(sparse.GetChildWithKey(_indices_token), SCALAR, sparseCount);
                     var values = ConvertAccessorDataVector4(sparse.GetChildWithKey(_values_token), false, accessorType, sparseCount);
                     for (var i = 0; i < indices.Count; i++)
@@ -1031,6 +1209,8 @@ namespace TriLibCore.Gltf
                     }
                 }
                 GetBufferViewData(bufferViewIndex, accessorByteOffset, out StreamChunk bufferData, out var index, out var bufferViewByteStride, out var bufferViewByteOffset);
+                var accessorStride = bufferViewByteStride != 0 ? bufferViewByteStride : calculatedStride;
+                OpenAccessorWindow(bufferData, index, (accessorCount - 1) * accessorStride + calculatedStride, accessorStride);
                 for (var elementIndex = 0; elementIndex < accessorCount; elementIndex++)
                 {
                     var initialIndex = index;
@@ -1039,7 +1219,7 @@ namespace TriLibCore.Gltf
                         case VEC2:
                             {
                                 Vector2 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector2)(value);
                                 }
@@ -1060,7 +1240,7 @@ namespace TriLibCore.Gltf
                         case VEC3:
                             {
                                 Vector3 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector3)(value);
                                 }
@@ -1087,7 +1267,7 @@ namespace TriLibCore.Gltf
                         case VEC4:
                             {
                                 Vector4 elementData;
-                                if (sparseValues.TryGetValue(elementIndex, out var value))
+                                if (sparseValues != null && sparseValues.TryGetValue(elementIndex, out var value))
                                 {
                                     elementData = (Vector4)(value);
                                 }

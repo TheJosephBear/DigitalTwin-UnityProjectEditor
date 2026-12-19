@@ -23,6 +23,29 @@ namespace TriLibCore.Utils
         /// </returns>
         public static string FindFile(string basePath, string originalPath, bool recursively = false)
         {
+            return FindFile(basePath, originalPath, recursively, out _);
+        }
+
+        /// <summary>
+        /// Tries to find a file with the specified <paramref name="originalPath"/> starting from the given <paramref name="basePath"/>,
+        /// indicating whether the file name matched more than one file.
+        /// </summary>
+        /// <param name="basePath">The base directory to begin the search.</param>
+        /// <param name="originalPath">The relative or absolute path of the file to find.</param>
+        /// <param name="recursively">
+        /// <see langword="true"/> to search within all subdirectories of <paramref name="basePath"/>;
+        /// <see langword="false"/> to search only in <paramref name="basePath"/>.
+        /// </param>
+        /// <param name="ambiguous">
+        /// Receives <see langword="true"/> when the file could not be found at the location the model refers to and
+        /// its file name matched multiple files, so the returned file may not be the right one.
+        /// </param>
+        /// <returns>
+        /// The fully qualified path to the file if it is found; otherwise, <see langword="null"/>.
+        /// </returns>
+        public static string FindFile(string basePath, string originalPath, bool recursively, out bool ambiguous)
+        {
+            ambiguous = false;
             if (string.IsNullOrWhiteSpace(originalPath))
             {
                 return null;
@@ -33,8 +56,122 @@ namespace TriLibCore.Utils
             {
                 return null;
             }
+            var relativePath = GetSearchableRelativePath(originalPath);
+            if (relativePath != null)
+            {
+                var originalLocation = Path.Combine(basePath, relativePath);
+                if (File.Exists(originalLocation))
+                {
+                    return originalLocation;
+                }
+            }
             var files = Directory.GetFiles(basePath, filename, recursively ? SearchOption.AllDirectories : SearchOption.TopDirectoryOnly);
-            return files.Length > 0 ? files[0] : null;
+            if (files.Length == 0)
+            {
+                return null;
+            }
+            if (files.Length == 1)
+            {
+                return files[0];
+            }
+            return SelectClosestFile(files, originalPath, out ambiguous);
+        }
+
+        /// <summary>
+        /// Removes the volume and the leading relative segments from the given <paramref name="path"/>, so it can be
+        /// combined with a base directory.
+        /// </summary>
+        /// <param name="path">The sanitized path to process.</param>
+        /// <returns>
+        /// The path relative to any base directory, or <see langword="null"/> when the given path has no name.
+        /// </returns>
+        private static string GetSearchableRelativePath(string path)
+        {
+            var volumeSeparatorIndex = path.IndexOf(':');
+            if (volumeSeparatorIndex >= 0)
+            {
+                path = path.Substring(volumeSeparatorIndex + 1);
+            }
+            var segments = GetPathSegments(path);
+            var firstSegment = 0;
+            while (firstSegment < segments.Length && (segments[firstSegment] == "." || segments[firstSegment] == ".."))
+            {
+                firstSegment++;
+            }
+            if (firstSegment >= segments.Length)
+            {
+                return null;
+            }
+            return string.Join("/", segments, firstSegment, segments.Length - firstSegment);
+        }
+
+        /// <summary>
+        /// Selects, among the given <paramref name="files"/>, the one whose directory best matches the directory of
+        /// <paramref name="originalPath"/>, comparing their trailing directory names.
+        /// </summary>
+        /// <param name="files">The candidate files, all sharing the same file name.</param>
+        /// <param name="originalPath">The sanitized path of the file to find.</param>
+        /// <param name="ambiguous">
+        /// Receives <see langword="true"/> when more than one candidate matches the original path equally well.
+        /// </param>
+        /// <returns>The candidate closest to the original path.</returns>
+        private static string SelectClosestFile(string[] files, string originalPath, out bool ambiguous)
+        {
+            var originalSegments = GetPathSegments(GetFileDirectory(originalPath));
+            var closestFile = files[0];
+            var closestScore = -1;
+            var closestCount = 0;
+            for (var i = 0; i < files.Length; i++)
+            {
+                var score = CountMatchingTrailingSegments(originalSegments, GetPathSegments(GetFileDirectory(files[i])));
+                if (score > closestScore)
+                {
+                    closestScore = score;
+                    closestCount = 1;
+                    closestFile = files[i];
+                }
+                else if (score == closestScore)
+                {
+                    closestCount++;
+                    if (string.CompareOrdinal(files[i], closestFile) < 0)
+                    {
+                        closestFile = files[i];
+                    }
+                }
+            }
+            ambiguous = closestCount > 1;
+            return closestFile;
+        }
+
+        /// <summary>
+        /// Splits the given <paramref name="path"/> into its individual names.
+        /// </summary>
+        /// <param name="path">The sanitized path to split.</param>
+        /// <returns>The names composing the path, or an empty array when the path is null or empty.</returns>
+        private static string[] GetPathSegments(string path)
+        {
+            if (string.IsNullOrEmpty(path))
+            {
+                return new string[0];
+            }
+            return path.Split(new[] { '/' }, StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        /// <summary>
+        /// Counts how many names, starting from the end, are shared by the given name sequences.
+        /// </summary>
+        /// <param name="a">The first name sequence.</param>
+        /// <param name="b">The second name sequence.</param>
+        /// <returns>The number of matching trailing names.</returns>
+        private static int CountMatchingTrailingSegments(string[] a, string[] b)
+        {
+            var matches = 0;
+            while (matches < a.Length && matches < b.Length &&
+                   string.Equals(a[a.Length - matches - 1], b[b.Length - matches - 1], StringComparison.OrdinalIgnoreCase))
+            {
+                matches++;
+            }
+            return matches;
         }
 
         /// <summary>
@@ -255,7 +392,96 @@ namespace TriLibCore.Utils
             Action<IEnumerator<byte>, string> decoder = null
         )
         {
+            if (!TryResolveExtractionPath(assetLoaderContext, filename, out finalPath, out var alreadyExists))
+            {
+                return false;
+            }
+            if (alreadyExists)
+            {
+                return true;
+            }
+
+            if (decoder != null)
+            {
+                decoder.Invoke(inputData, finalPath);
+            }
+            else
+            {
+                using (var binaryWriter = new BinaryWriter(File.Create(finalPath)))
+                {
+                    while (inputData.MoveNext())
+                    {
+                        binaryWriter.Write(inputData.Current);
+                    }
+                }
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Attempts to save an embedded file to persistent storage from a byte buffer.
+        /// </summary>
+        /// <param name="assetLoaderContext">An <see cref="AssetLoaderContext"/> containing context information for the asset loading process.</param>
+        /// <param name="objectName">The name of the object associated with the embedded file.</param>
+        /// <param name="filename">The name of the embedded file.</param>
+        /// <param name="inputData">The buffer holding the raw file data.</param>
+        /// <param name="inputLength">The number of valid bytes at the start of <paramref name="inputData"/>.</param>
+        /// <param name="finalPath">
+        /// When this method returns <see langword="true"/>, contains the path where the file was saved;
+        /// otherwise, <see langword="null"/>.
+        /// </param>
+        /// <returns>
+        /// <see langword="true"/> if the file was successfully saved (or already exists in the target location);
+        /// <see langword="false"/> otherwise.
+        /// </returns>
+        public static bool TrySaveFileAtPersistentDataPath(
+            AssetLoaderContext assetLoaderContext,
+            string objectName,
+            string filename,
+            byte[] inputData,
+            int inputLength,
+            out string finalPath
+        )
+        {
+            if (!TryResolveExtractionPath(assetLoaderContext, filename, out finalPath, out var alreadyExists))
+            {
+                return false;
+            }
+            if (alreadyExists)
+            {
+                return true;
+            }
+
+            using (var fileStream = File.Create(finalPath))
+            {
+                fileStream.Write(inputData, 0, inputLength);
+            }
+            return true;
+        }
+
+        /// <summary>
+        /// Resolves the path an embedded file is extracted to, creating the destination folder.
+        /// </summary>
+        /// <param name="assetLoaderContext">An <see cref="AssetLoaderContext"/> containing context information for the asset loading process.</param>
+        /// <param name="filename">The name of the embedded file.</param>
+        /// <param name="finalPath">
+        /// When this method returns <see langword="true"/>, contains the path the file is extracted to;
+        /// otherwise, <see langword="null"/>.
+        /// </param>
+        /// <param name="alreadyExists">Receives <see langword="true"/> when a file is already present at that path.</param>
+        /// <returns>
+        /// <see langword="true"/> when a destination path could be resolved; <see langword="false"/> when embedded
+        /// data extraction is turned off or the file cannot be named.
+        /// </returns>
+        private static bool TryResolveExtractionPath(
+            AssetLoaderContext assetLoaderContext,
+            string filename,
+            out string finalPath,
+            out bool alreadyExists
+        )
+        {
             finalPath = null;
+            alreadyExists = false;
             if (!assetLoaderContext.Options.ExtractEmbeddedData)
             {
                 return false;
@@ -276,25 +502,7 @@ namespace TriLibCore.Utils
             }
 
             finalPath = $"{folder}/{shortFilename}";
-            if (File.Exists(finalPath))
-            {
-                return true;
-            }
-
-            if (decoder != null)
-            {
-                decoder.Invoke(inputData, finalPath);
-            }
-            else
-            {
-                using (var binaryWriter = new BinaryWriter(File.Create(finalPath)))
-                {
-                    while (inputData.MoveNext())
-                    {
-                        binaryWriter.Write(inputData.Current);
-                    }
-                }
-            }
+            alreadyExists = File.Exists(finalPath);
             return true;
         }
     }

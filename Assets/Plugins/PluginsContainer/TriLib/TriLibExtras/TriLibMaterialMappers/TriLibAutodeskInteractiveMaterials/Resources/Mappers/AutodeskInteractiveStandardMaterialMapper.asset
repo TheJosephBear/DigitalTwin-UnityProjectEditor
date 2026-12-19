@@ -12,6 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 8a36de450874dc54ab06925948b58455, type: 3}
   m_Name: AutodeskInteractiveStandardMaterialMapper
   m_EditorClassIdentifier: 
-  UseShaderVariantCollection: 1
-  CheckingOrder: 0
-  ForceStandardMaterial: 0
+  CheckingOrder: 1
+  DisableAlpha: 0

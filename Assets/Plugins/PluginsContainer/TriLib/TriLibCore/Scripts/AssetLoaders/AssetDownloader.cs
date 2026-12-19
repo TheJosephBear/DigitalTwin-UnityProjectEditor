@@ -171,8 +171,7 @@ namespace TriLibCore
             bool? isZipFile = null,
             bool haltTask = false)
         {
-            // Create a temporary GameObject with an attached AssetDownloaderBehaviour
-            // to manage the coroutine lifecycle.
+            // Create a temporary GameObject with an AssetDownloaderBehaviour to manage the coroutine.
             var assetDownloader = new GameObject("Asset Downloader").AddComponent<AssetDownloaderBehaviour>();
             return assetDownloader.StartCoroutine(
                 assetDownloader.DownloadAsset(

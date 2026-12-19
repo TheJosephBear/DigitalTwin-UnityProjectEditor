@@ -42,18 +42,6 @@ namespace TriLibCore.Mappers
         /// <see cref="StringComparisonMode"/> and <see cref="CaseInsensitive"/> settings. If a match is found, the 
         /// method returns the index of the matching blend‐shape key; otherwise, it returns -1.
         /// </remarks>
-        /// <param name="assetLoaderContext">
-        /// The <see cref="AssetLoaderContext"/> containing the model loading data.
-        /// </param>
-        /// <param name="viseme">
-        /// The viseme to map.
-        /// </param>
-        /// <param name="geometryGroup">
-        /// The geometry group that contains the blend‐shape keys.
-        /// </param>
-        /// <returns>
-        /// The index of the blend‐shape key corresponding to the viseme if a match is found; otherwise, -1.
-        /// </returns>
         protected override int MapViseme(AssetLoaderContext assetLoaderContext, LipSyncViseme viseme, IGeometryGroup geometryGroup)
         {
             for (var i = 0; i < VisemeCandidates.Count; i++)

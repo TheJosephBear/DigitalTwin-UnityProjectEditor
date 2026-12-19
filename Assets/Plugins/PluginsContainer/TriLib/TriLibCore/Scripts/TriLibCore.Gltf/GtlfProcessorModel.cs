@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using System.IO;
 using TriLibCore.Extensions;
 using TriLibCore.General;
@@ -11,6 +12,35 @@ namespace TriLibCore.Gltf
 {
     public partial class GtlfProcessor
     {
+        /// <summary>
+        /// Required glTF extensions.
+        /// </summary>
+        private static readonly string[] UnsupportedRequiredExtensions =
+        {
+            "EXT_meshopt_compression",
+            "KHR_texture_basisu",
+            "EXT_texture_webp",
+            "EXT_texture_avif"
+        };
+
+        /// <summary>
+        /// Determines whether the given required extension is one TriLib cannot read past.
+        /// </summary>
+        /// <param name="extensionName">The name of the required extension.</param>
+        /// <returns><see langword="true"/> when the model cannot be read; otherwise, <see langword="false"/>.</returns>
+        private static bool IsUnsupportedRequiredExtension(string extensionName)
+        {
+            for (var i = 0; i < UnsupportedRequiredExtensions.Length; i++)
+            {
+                if (UnsupportedRequiredExtensions[i] == extensionName)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
         
         public IRootModel ParseModel(Stream stream)
         {
@@ -43,9 +73,23 @@ namespace TriLibCore.Gltf
                             break;
                         case "KHR_draco_mesh_compression":
                             _usesDraco = true;
+                            if (GltfReader.DracoDecompressorCallback == null)
+                            {
+                                throw new Exception(
+                                    "This model requires the glTF extension 'KHR_draco_mesh_compression', which needs the TriLib Draco package. " +
+                                    "Import it to load this model.");
+                            }
                             break;
                         case "KHR_lights_punctual":
                             _usesLights = true;
+                            break;
+                        default:
+                            if (IsUnsupportedRequiredExtension(extensionName))
+                            {
+                                throw new Exception(
+                                    $"This model requires the glTF extension '{extensionName}', which TriLib does not support. " +
+                                    "The extension changes how the model data itself is encoded, so the model cannot be read without it.");
+                            }
                             break;
                     }
                 }
@@ -187,6 +231,13 @@ namespace TriLibCore.Gltf
 
         private IModel ConvertModel(IModel parent, int nodeIndex)
         {
+            if (!_convertedNodes.Add(nodeIndex))
+            {
+                throw new Exception(
+                    $"The node hierarchy of this model reaches node {nodeIndex} more than once. " +
+                    "glTF node hierarchies must form a tree.");
+            }
+
             var node = nodes.GetArrayValueAtIndex(nodeIndex);
             var cameraIndex = 0;
             var lightIndex = 0;
@@ -391,6 +442,8 @@ namespace TriLibCore.Gltf
                                 break;
                             case "spot":
                                 gltfLight.LightType = LightType.Spot;
+                                if (intensitySet)
+                                    gltfLight.Intensity = CandelaToLux(gltfLight.Intensity, gltfLight.Range == 0f ? GltfReader.SpotLightDistance : gltfLight.Range);
                                 break;
                             case "point":
                                 gltfLight.LightType = LightType.Point;

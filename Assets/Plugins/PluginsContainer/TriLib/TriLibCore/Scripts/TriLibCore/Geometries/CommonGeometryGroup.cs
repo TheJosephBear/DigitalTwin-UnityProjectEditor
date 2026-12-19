@@ -19,8 +19,17 @@ namespace TriLibCore.Geometries
     /// </summary>
     public class CommonGeometryGroup : IGeometryGroup
     {
+        private const int MergedVertexCapacityDivisor = 3;
+        private const int MinimumVertexDataCapacity = 64;
+
         private Dictionary<PointerVertexData, int> _mergedVertices;
         private int _mergedVertexCount;
+        /// <summary>
+        /// The number of vertices added to this geometry group, kept even after the vertex data has been
+        /// transferred to the Unity mesh and released.
+        /// </summary>
+        private int _verticesDataCount;
+
         private bool _initialized;
 
         private List<int> _rawBoneWeightVertices;
@@ -209,6 +218,12 @@ namespace TriLibCore.Geometries
         public int VerticesDataCount => Positions?.Count ?? 0;
 
         /// <summary>
+        /// Gets or sets a value indicating whether the vertices of this geometry group can be merged.
+        /// Formats storing data which is unique per face, like 3MF, turn this off, as no vertex could ever be merged.
+        /// </summary>
+        public bool CanMergeVertices { get; set; } = true;
+
+        /// <summary>
         /// Creates a new <see cref="CommonGeometryGroup"/> with the given vertex attribute flags.
         /// </summary>
         /// <param name="hasNormal">Whether the group contains normals.</param>
@@ -301,7 +316,7 @@ namespace TriLibCore.Geometries
             TempUV2 = uv2;
             TempUV3 = uv3;
             TempUV4 = uv4;
-            if (!assetLoaderContext.Options.MergeVertices)
+            if (!assetLoaderContext.Options.MergeVertices || !CanMergeVertices)
             {
                 vertexDataIndex = VerticesDataCount;
                 AddVertexData();
@@ -413,14 +428,29 @@ namespace TriLibCore.Geometries
                     }
                 }
                 var releaseStagingData = !assetLoaderContext.Options.LoadPointClouds && !assetLoaderContext.Options.ReadEnabled && assetLoaderContext.Options.BlendShapeMapper == null;
+
+                // Keep vertex data until blend shape keys and the remaining data have been processed.
+                var releaseVertexData = releaseStagingData && (BlendShapeKeys == null || BlendShapeKeys.Count == 0);
                 Mesh.SetVertices(Positions);
+                if (releaseVertexData)
+                {
+                    Positions = null;
+                }
                 if (HasNormals)
                 {
                     Mesh.SetNormals(Normals);
+                    if (releaseVertexData)
+                    {
+                        Normals = null;
+                    }
                 }
                 if (HasTangents)
                 {
                     Mesh.SetTangents(Tangents);
+                    if (releaseVertexData)
+                    {
+                        Tangents = null;
+                    }
                 }
                 if (HasColors)
                 {
@@ -492,7 +522,7 @@ namespace TriLibCore.Geometries
                         _rawBoneWeightValues = null;
                         if (assetLoaderContext.Options.LimitBoneWeights)
                         {
-                            var boneWeights = new BoneWeight[VerticesDataCount];
+                            var boneWeights = new BoneWeight[_verticesDataCount];
                             for (var i = 0; i < boneWeights.Length; i++)
                             {
                                 var vertexIndex = OriginalVertexIndices[i];
@@ -512,9 +542,9 @@ namespace TriLibCore.Geometries
                         }
                         else
                         {
-                            var bonesPerVertex = new NativeArray<byte>(VerticesDataCount, Allocator.Temp);
+                            var bonesPerVertex = new NativeArray<byte>(_verticesDataCount, Allocator.Temp);
                             var allWeightsList = new List<BoneWeight1>(boneWeightEntryCount);
-                            for (var i = 0; i < VerticesDataCount; i++)
+                            for (var i = 0; i < _verticesDataCount; i++)
                             {
                                 var vertexIndex = OriginalVertexIndices[i];
                                 if (vertexIndex < 0 || vertexIndex >= boneWeightVertexCount)
@@ -539,7 +569,7 @@ namespace TriLibCore.Geometries
                         }
                     }
 
-                    Mesh.indexFormat = VerticesDataCount >= ushort.MaxValue || assetLoaderContext.Options.IndexFormat == IndexFormat.UInt32 ? IndexFormat.UInt32 : IndexFormat.UInt16;
+                    Mesh.indexFormat = _verticesDataCount >= ushort.MaxValue || assetLoaderContext.Options.IndexFormat == IndexFormat.UInt32 ? IndexFormat.UInt32 : IndexFormat.UInt16;
                     Mesh.subMeshCount = GeometriesData.Count;
                     var subMeshIndex = 0;
                     foreach (var geometry in GeometriesData.Values)
@@ -594,9 +624,17 @@ namespace TriLibCore.Geometries
                     {
                         Mesh.Optimize();
                     }
-                    if (!assetLoaderContext.Options.ReadEnabled && assetLoaderContext.Options.BlendShapeMapper == null &&/*&& !assetLoaderContext.AppliedDoubleSidedMaterials */ assetLoaderContext.Options.AlphaMaterialMode != AlphaMaterialMode.CutoutAndTransparent)
+                    if (!assetLoaderContext.Options.ReadEnabled && assetLoaderContext.Options.BlendShapeMapper == null/*&& !assetLoaderContext.AppliedDoubleSidedMaterials */)
                     {
-                        Mesh.UploadMeshData(true);
+                        if (assetLoaderContext.Options.AlphaMaterialMode == AlphaMaterialMode.CutoutAndTransparent)
+                        {
+                            // Keep mesh data until materials have created any required second alpha pass.
+                            assetLoaderContext.MeshesPendingDataUpload.Add(Mesh);
+                        }
+                        else
+                        {
+                            Mesh.UploadMeshData(true);
+                        }
                     }
                 }
                 if (assetLoaderContext.Options.MarkMeshesAsDynamic || assetLoaderContext.Options.BlendShapeMapper != null)
@@ -686,23 +724,28 @@ namespace TriLibCore.Geometries
                     {
                         Debug.LogWarning($"Mesh [{Name}] vertex data capacity [{verticesCapacity}] exceeded the custom maximum capacity [{assetLoaderContext.Options.MaxVertexDataInitialCapacity}].");
                     }
-                    verticesCapacity = 3;
+                    verticesCapacity = assetLoaderContext.Options.MaxVertexDataInitialCapacity;
                 }
-                OriginalVertexIndices = new List<int>(verticesCapacity);
+                var mergingVertices = assetLoaderContext.Options.MergeVertices && CanMergeVertices;
+                var initialCapacity = mergingVertices
+                    ? Mathf.Max(MinimumVertexDataCapacity, verticesCapacity / MergedVertexCapacityDivisor)
+                    : verticesCapacity;
+
+                OriginalVertexIndices = new List<int>(initialCapacity);
                 VerticesCapacity = verticesCapacity;
                 GeometryCapacity = geometriesCapacity;
-                Positions = new List<Vector3>(verticesCapacity);
-                Normals = HasNormals ? new List<Vector3>(verticesCapacity) : null;
-                Tangents = HasTangents ? new List<Vector4>(verticesCapacity) : null;
-                Colors = HasColors ? new List<Color>(verticesCapacity) : null;
-                UVs1 = HasUv1 ? new List<Vector2>(verticesCapacity) : null;
-                UVs2 = HasUv2 ? new List<Vector2>(verticesCapacity) : null;
-                UVs3 = HasUv3 ? new List<Vector2>(verticesCapacity) : null;
-                UVs4 = HasUv4 ? new List<Vector2>(verticesCapacity) : null;
+                Positions = new List<Vector3>(initialCapacity);
+                Normals = HasNormals ? new List<Vector3>(initialCapacity) : null;
+                Tangents = HasTangents ? new List<Vector4>(initialCapacity) : null;
+                Colors = HasColors ? new List<Color>(initialCapacity) : null;
+                UVs1 = HasUv1 ? new List<Vector2>(initialCapacity) : null;
+                UVs2 = HasUv2 ? new List<Vector2>(initialCapacity) : null;
+                UVs3 = HasUv3 ? new List<Vector2>(initialCapacity) : null;
+                UVs4 = HasUv4 ? new List<Vector2>(initialCapacity) : null;
                 GeometriesData = new Dictionary<int, IGeometry>(geometriesCapacity); //todo: another structure?
-                if (assetLoaderContext.Options.MergeVertices)
+                if (mergingVertices)
                 {
-                    _mergedVertices = new Dictionary<PointerVertexData, int>(verticesCapacity);
+                    _mergedVertices = new Dictionary<PointerVertexData, int>(initialCapacity);
                 }
                 _initialized = true;
             }
@@ -724,6 +767,7 @@ namespace TriLibCore.Geometries
         /// </summary>
         private void AddVertexData()
         {
+            _verticesDataCount++;
             OriginalVertexIndices.Add(TempOriginalVertexIndex);
             HasInvalidNormals |= Mathf.Abs(TempNormal.x) > 1f || Mathf.Abs(TempNormal.y) > 1f || Mathf.Abs(TempNormal.z) > 1f;
             Positions.Add(TempPosition);

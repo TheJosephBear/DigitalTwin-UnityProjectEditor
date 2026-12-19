@@ -1,4 +1,6 @@
-﻿using System;
+﻿#pragma warning disable 0618
+
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -7,11 +9,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using TriLibCore.General;
 using TriLibCore.Interfaces;
+using TriLibCore.Mappers;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
 namespace TriLibCore
 {
+
     /// <summary>
     /// Serves as the central context for managing a model loading operation in TriLib. 
     /// This class stores references to the loaded objects (GameObjects, textures, materials),
@@ -19,11 +23,13 @@ namespace TriLibCore
     /// </summary>
     public class AssetLoaderContext : IAssetLoaderContext, IAwaitable
     {
-        /// <summary>
-        /// A list of Unity objects (e.g., <see cref="Texture2D"/>, <see cref="Material"/>, <see cref="Mesh"/>)
-        /// that have been allocated during the model loading process.
-        /// </summary>
+        [Obsolete("Use the new AllocatedObjects list, which has more information about the allocated objects.")]
         public readonly List<Object> Allocations = new List<Object>();
+
+        /// <summary>
+        /// A list of Unity objects that have been allocated during the model loading process.
+        /// </summary>
+        public readonly List<AllocatedObject> AllocatedObjects = new List<AllocatedObject>();
 
         /// <summary>
         /// A mapping between created <see cref="GameObject"/>s and their hierarchy paths
@@ -75,6 +81,18 @@ namespace TriLibCore
         /// </summary>
         public readonly ConcurrentDictionary<ITexture, TextureLoadingContext> LoadedTextures
             = new ConcurrentDictionary<ITexture, TextureLoadingContext>();
+
+        /// <summary>
+        /// The <see cref="AssetLoaderOptions.TextureMappers"/> ordered by <see cref="TextureMapper.CheckingOrder"/>,
+        /// built on the first call to <see cref="GetSortedTextureMappers"/>.
+        /// </summary>
+        private TextureMapper[] _sortedTextureMappers;
+
+        /// <summary>
+        /// The meshes whose data can be released from the CPU memory once the materials have been processed,
+        /// as they may still be read to create the second alpha pass.
+        /// </summary>
+        public readonly HashSet<Mesh> MeshesPendingDataUpload = new HashSet<Mesh>();
 
         /// <summary>
         /// A thread-safe dictionary linking TriLib materials (<see cref="IMaterial"/>) to their 
@@ -343,12 +361,12 @@ namespace TriLibCore
         /// </summary>
         public void DiscardUnusedTextures()
         {
-            for (var i = Allocations.Count - 1; i >= 0; i--)
+            for (var i = AllocatedObjects.Count - 1; i >= 0; i--)
             {
-                var allocation = Allocations[i];
+                var allocation = AllocatedObjects[i].Source;
                 if (allocation is Texture texture && !UsedTextures.Contains(texture))
                 {
-                    Allocations.Remove(texture);
+                    RemoveAllocation(allocation);
                     if (Application.isPlaying)
                     {
                         Object.Destroy(texture);
@@ -397,6 +415,37 @@ namespace TriLibCore
             {
                 _stopwatch = new Stopwatch();
             }
+        }
+
+        /// <summary>
+        /// Gets the <see cref="TextureMapper"/> instances from <see cref="AssetLoaderOptions.TextureMappers"/> ordered by
+        /// their <see cref="TextureMapper.CheckingOrder"/>, from the highest to the lowest value.
+        /// </summary>
+        /// <returns>The ordered mappers, or an empty array when no mapper is set.</returns>
+        public TextureMapper[] GetSortedTextureMappers()
+        {
+            if (_sortedTextureMappers == null)
+            {
+                var textureMappers = Options?.TextureMappers;
+                if (textureMappers == null)
+                {
+                    _sortedTextureMappers = new TextureMapper[0];
+                }
+                else
+                {
+                    var sortedTextureMappers = new List<TextureMapper>(textureMappers.Length);
+                    for (var i = 0; i < textureMappers.Length; i++)
+                    {
+                        if (textureMappers[i] != null)
+                        {
+                            sortedTextureMappers.Add(textureMappers[i]);
+                        }
+                    }
+                    sortedTextureMappers.Sort((a, b) => b.CheckingOrder.CompareTo(a.CheckingOrder));
+                    _sortedTextureMappers = sortedTextureMappers.ToArray();
+                }
+            }
+            return _sortedTextureMappers;
         }
 
         /// <summary>
@@ -528,6 +577,41 @@ namespace TriLibCore
             {
                 LoadedTextures.Add(textureLoadingContext.Texture, textureLoadingContext);
             }
+        }
+
+        /// <summary>
+        /// Removes the given object from the tracked allocation list.
+        /// </summary>
+        /// <param name="source">The allocated object to remove.</param>
+        public void RemoveAllocation(Object source)
+        {
+            var indexOf = -1;
+            for (var i = 0; i < AllocatedObjects.Count; i++)
+            {
+                var allocatedObject = AllocatedObjects[i];
+                if (allocatedObject.Source == source)
+                {
+                    indexOf = i;
+                    break;
+                }
+            }
+            if (indexOf >= 0)
+            {
+                Allocations.RemoveAt(indexOf);
+                AllocatedObjects.RemoveAt(indexOf);
+            }
+        }
+
+        /// <summary>
+        /// Adds the given object to the tracked allocated list.
+        /// </summary>
+        /// <param name="source">Source object.</param>
+        /// <param name="isEmbedded">Whether the object comes from embedded model data.</param>
+        public void AddAllocation(Object source, bool isEmbedded = false)
+        {
+            var allocatedObject = new AllocatedObject(source, isEmbedded);
+            AllocatedObjects.Add(allocatedObject);
+            Allocations.Add(source);
         }
     }
 }

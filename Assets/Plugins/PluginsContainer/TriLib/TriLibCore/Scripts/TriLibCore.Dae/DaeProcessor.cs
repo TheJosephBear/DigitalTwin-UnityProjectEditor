@@ -18,6 +18,8 @@ namespace TriLibCore.Dae
     {
         private const string DefaultName = "Default";
         private static readonly char[] SplitChars = new []{ ' ', '\t', '\r', '\n' };
+        
+        private readonly DefaultPool _tessellationPool = new DefaultPool();
         private readonly List<IAnimation> _animations = new List<IAnimation>();
         private readonly Dictionary<string, IGeometryGroup> _geometries = new Dictionary<string, IGeometryGroup>();
         private readonly Dictionary<string, DaeTexture> _images = new Dictionary<string, DaeTexture>();
@@ -1147,7 +1149,9 @@ namespace TriLibCore.Dae
                                     Helpers.Tesselate(contourVertices,
                                         _reader.AssetLoaderContext,
                                         daeGeometry,
-                                        geometryGroup);
+                                        geometryGroup,
+                                        false,
+                                        _tessellationPool);
                                 }
                             }
                             else if (geometryBinding.Polygons != null)
@@ -1182,7 +1186,9 @@ namespace TriLibCore.Dae
                                     Helpers.Tesselate(contourVertices,
                                         _reader.AssetLoaderContext,
                                         (IGeometry)daeGeometry,
-                                        geometryGroup);
+                                        geometryGroup,
+                                        false,
+                                        _tessellationPool);
                                 }
                             }
                             else if (geometryBinding.TriFans != null)

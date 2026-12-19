@@ -1,7 +1,9 @@
-#pragma warning disable 649
+﻿#pragma warning disable 649
 using System;
+using System.Collections.Generic;
 using TriLibCore.Extensions;
 using TriLibCore.General;
+using TriLibCore.LegacyHumanoidPlayer;
 using TriLibCore.Mappers;
 using TriLibCore.Utils;
 using UnityEngine;
@@ -101,6 +103,27 @@ namespace TriLibCore.Samples
         [SerializeField]
         private HumanoidAvatarMapper _humanoidAvatarMapper;
 
+        [SerializeField]
+        private GameObject _avatarOptions;
+
+        [SerializeField]
+        private GameObject _avatarModeOptions;
+
+        [SerializeField]
+        private Toggle _useExistingToggle;
+
+        [SerializeField]
+        private Toggle _createFromFileToggle;
+
+        [SerializeField]
+        private GameObject _loadAnimationButton;
+
+        [SerializeField]
+        private GameObject _playCustomAnimationButton;
+
+        [SerializeField]
+        private Dropdown _animationsDropdown;
+
         /// <summary>
         /// The TriLib loader options used for model loading in this sample.
         /// These options can be preconfigured to support humanoid animation
@@ -122,12 +145,6 @@ namespace TriLibCore.Samples
         public GameObject RootGameObject { get; set; }
 
         /// <summary>
-        /// A ratio that scales mouse input. Larger values make camera movement
-        /// more sensitive to mouse movement.
-        /// </summary>
-        public const float InputMultiplierRatio = 0.1f;
-
-        /// <summary>
         /// The maximum pitch angle (rotation around the local X-axis) to prevent
         /// flipping the camera.
         /// </summary>
@@ -137,7 +154,7 @@ namespace TriLibCore.Samples
         /// The <see cref="AssetLoaderFilePicker"/> created for this viewer,
         /// enabling file or directory selection for model loading.
         /// </summary>
-//        public AssetLoaderFilePicker FilePickerAssetLoader;
+        public AssetLoaderFilePicker FilePickerAssetLoader;
 
         /// <summary>
         /// Tracks the peak memory usage (in bytes) observed during model loading.
@@ -156,6 +173,10 @@ namespace TriLibCore.Samples
         /// Indicates whether a model is currently being loaded.
         /// </summary>
         private bool _loading;
+
+        private readonly List<HumanoidClipData> _customAnimationClips = new List<HumanoidClipData>();
+
+        private int _customAnimationIndex;
 
         /// <summary>
         /// Loads an avatar from a file, using the internal wrapper object.
@@ -188,8 +209,7 @@ namespace TriLibCore.Samples
                 AssetLoaderOptions.HumanoidAvatarMapper = _humanoidAvatarMapper;
             }
 
-            // If there is an existing avatar in the scene (e.g., from a previous load), 
-            // scale it to fit the character controller
+            // Scale an existing avatar, such as one from a previous load, to fit the character controller.
             if (AvatarController.Instance != null && AvatarController.Instance.InnerAvatar != null)
             {
                 var bounds = AvatarController.Instance.InnerAvatar.CalculateBounds();
@@ -222,13 +242,12 @@ namespace TriLibCore.Samples
 
         /// <summary>
         /// Updates the camera angles (pitch and yaw) based on mouse input,
-        /// applying <see cref="InputMultiplierRatio"/> to control sensitivity
-        /// and limiting pitch to avoid flipping the camera.
+        /// limiting pitch to avoid flipping the camera.
         /// </summary>
         public void UpdateCamera()
         {
-            CameraAngle.x = Mathf.Repeat(CameraAngle.x + GetAxis("Mouse X") * InputMultiplierRatio, 360f);
-            CameraAngle.y = Mathf.Clamp(CameraAngle.y + GetAxis("Mouse Y") * InputMultiplierRatio, -MaxPitch, MaxPitch);
+            CameraAngle.x = Mathf.Repeat(CameraAngle.x + GetAxis("Mouse X"), 360f);
+            CameraAngle.y = Mathf.Clamp(CameraAngle.y + GetAxis("Mouse Y"), -MaxPitch, MaxPitch);
         }
 
         /// <summary>
@@ -257,7 +276,7 @@ namespace TriLibCore.Samples
         public void LoadModelFromFile(GameObject wrapperGameObject = null, Action<AssetLoaderContext> onMaterialsLoad = null)
         {
             SetLoading(false);
-        /*    FilePickerAssetLoader = AssetLoaderFilePicker.Create();
+            FilePickerAssetLoader = AssetLoaderFilePicker.Create();
             FilePickerAssetLoader.LoadModelFromFilePickerAsync(
                 "Select a File",
                 OnLoad,
@@ -267,7 +286,7 @@ namespace TriLibCore.Samples
                 OnError,
                 wrapperGameObject ? wrapperGameObject : gameObject,
                 AssetLoaderOptions
-            );*/
+            );
         }
 
         /// <summary>
@@ -279,7 +298,7 @@ namespace TriLibCore.Samples
         public void LoadModelFromDirectory(GameObject wrapperGameObject = null, Action<AssetLoaderContext> onMaterialsLoad = null)
         {
             SetLoading(false);
-           /* FilePickerAssetLoader = AssetLoaderFilePicker.Create();
+            FilePickerAssetLoader = AssetLoaderFilePicker.Create();
             FilePickerAssetLoader.LoadModelFromDirectoryPickerAsync(
                 "Select a Directory",
                 OnLoad,
@@ -290,7 +309,7 @@ namespace TriLibCore.Samples
                 wrapperGameObject ? wrapperGameObject : gameObject,
                 AssetLoaderOptions,
                 true
-            );*/
+            );
         }
 
         /// <summary>
@@ -482,6 +501,20 @@ namespace TriLibCore.Samples
                 // Update the AvatarController’s animator with the loaded model’s animator
                 AvatarController.Instance.Animator = assetLoaderContext.RootGameObject.GetComponent<Animator>();
                 AvatarController.Instance.Animator.runtimeAnimatorController = controller;
+
+                var legacyAsHumanoidPlayablesManager = AvatarController.Instance.Animator.gameObject.AddComponent<LegacyAsHumanoidPlayablesManager>();
+
+                UpdateCustomAnimationControls(TryAddCustomAnimation(legacyAsHumanoidPlayablesManager));
+                _loadAnimationButton.SetActive(true);
+                _avatarOptions.SetActive(true);
+                _avatarModeOptions.SetActive(true);
+            }
+            else
+            {
+                UpdateCustomAnimationControls(false);
+                _loadAnimationButton.SetActive(false);
+                _avatarOptions.SetActive(false);
+                _avatarModeOptions.SetActive(false);
             }
         }
 
@@ -504,6 +537,184 @@ namespace TriLibCore.Samples
             _loadingWrapper.gameObject.SetActive(value);
             _loadingBar.gameObject.SetActive(value);
             _loading = value;
+        }
+
+        public void ShowAnimationLoadingDialog()
+        {
+            LoadModelFromFile(null, OnAnimationLoad);
+        }
+
+        private void OnAnimationLoad(AssetLoaderContext assetLoaderContext)
+        {
+            try
+            {
+                if (assetLoaderContext.RootGameObject != null)
+                {
+                    var legacyAnimationClips = new List<AnimationClip>();
+                    foreach (var allocation in assetLoaderContext.AllocatedObjects)
+                    {
+                        if (allocation.Source is AnimationClip loadedAnimationClip && !legacyAnimationClips.Contains(loadedAnimationClip))
+                        {
+                            legacyAnimationClips.Add(loadedAnimationClip);
+                        }
+                    }
+
+                    if (legacyAnimationClips.Count == 0)
+                    {
+                        throw new Exception("Could not find any animation in the loaded model.");
+                    }
+
+                    var animator = assetLoaderContext.RootGameObject.GetComponent<Animator>();
+                    var existingAnimator = AvatarController.Instance.Animator;
+
+                    if (!existingAnimator.gameObject.TryGetComponent<LegacyAsHumanoidPlayablesManager>(out var legacyAsHumanoidPlayablesManager))
+                    {
+                        throw new Exception("Could not find a LegacyAsHumanoidPlayablesManager in the loaded game object.");
+                    }
+
+                    if (_createFromFileToggle.isOn && (animator == null || animator.avatar == null))
+                    {
+                        throw new Exception("Could not find a valid Avatar on the loaded game object.");
+                    }
+                    else if (_useExistingToggle.isOn && (existingAnimator == null || existingAnimator.avatar == null))
+                    {
+                        throw new Exception("The current loaded game object has no valid Avatar.");
+                    }
+
+                    var avatar = _createFromFileToggle.isOn ? animator.avatar : existingAnimator.avatar;
+
+                    var settings = new RootMotionSettings
+                    {
+                        RotationBakeIntoPose = true,
+                        PositionYBakeIntoPose = true,
+                        PositionXZBakeIntoPose = true,
+                        RotationBasedUpon = RootRotationReference.Original,
+                        PositionYBasedUpon = RootPositionReference.Original,
+                        PositionXZBasedUpon = RootPositionReference.Original
+                    };
+
+                    var clips = new List<HumanoidClipData>();
+                    var names = new List<string>();
+                    foreach (var legacyAnimationClip in legacyAnimationClips)
+                    {
+                        try
+                        {
+                            var builder = HumanRetargeter.ConvertLegacyIntoHumanoidAnimationClip(assetLoaderContext.RootGameObject,
+                                                                                                 assetLoaderContext.RootGameObject.transform,
+                                                                                                 avatar,
+                                                                                                 legacyAnimationClip,
+                                                                                                 settings,
+                                                                                                 false,
+                                                                                                 HumanRetargeter.DefaultSampleRate);
+                            if (builder == null)
+                            {
+                                Debug.LogWarning("Avatar is not a humanoid avatar, so there is nothing to retarget.");
+                                break;
+                            }
+                            builder.Name = "CustomAnimation";
+                            builder.WrapMode = WrapMode.Once;
+                            clips.Add(builder.Build());
+                            names.Add(legacyAnimationClip.name);
+                        }
+                        catch (Exception e)
+                        {
+                            Debug.LogException(e);
+                        }
+                    }
+
+                    if (clips.Count == 0)
+                    {
+                        return;
+                    }
+
+                    legacyAsHumanoidPlayablesManager.RemoveAnimationClip(0);
+                    DisposeCustomAnimationClips();
+                    _customAnimationClips.AddRange(clips);
+                    _customAnimationIndex = 0;
+
+                    _animationsDropdown.ClearOptions();
+                    _animationsDropdown.AddOptions(names);
+                    _animationsDropdown.SetValueWithoutNotify(0);
+                    _animationsDropdown.RefreshShownValue();
+
+                    UpdateCustomAnimationControls(TryAddCustomAnimation(legacyAsHumanoidPlayablesManager));
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+            }
+            finally
+            {
+                if (assetLoaderContext.RootGameObject != null)
+                {
+                    Destroy(assetLoaderContext.RootGameObject);
+                }
+                SetLoading(false);
+            }
+        }
+
+        private bool TryAddCustomAnimation(LegacyAsHumanoidPlayablesManager legacyAsHumanoidPlayablesManager)
+        {
+            if (_customAnimationIndex < 0 || _customAnimationIndex >= _customAnimationClips.Count)
+            {
+                return false;
+            }
+            var animator = legacyAsHumanoidPlayablesManager.GetComponent<Animator>();
+            if (animator.avatar == null || !animator.avatar.isValid || !animator.avatar.isHuman)
+            {
+                return false;
+            }
+            try
+            {
+                legacyAsHumanoidPlayablesManager.RemoveAnimationClip(0);
+                legacyAsHumanoidPlayablesManager.AddAnimationClip(animator, _customAnimationClips[_customAnimationIndex], 0);
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogException(e);
+                return false;
+            }
+        }
+
+        private void UpdateCustomAnimationControls(bool available)
+        {
+            _playCustomAnimationButton.SetActive(available);
+            _animationsDropdown.gameObject.SetActive(available);
+        }
+
+        private void DisposeCustomAnimationClips()
+        {
+            foreach (var clip in _customAnimationClips)
+            {
+                clip.Dispose();
+            }
+            _customAnimationClips.Clear();
+        }
+
+        private void OnDestroy()
+        {
+            DisposeCustomAnimationClips();
+        }
+
+        public void PlayCustomAnimation()
+        {
+            AvatarController.Instance.Animator.SetTrigger("PlayCustomAnimation");
+        }
+
+        public void SetCustomAnimation(int value)
+        {
+            if (value < 0 || value >= _customAnimationClips.Count)
+            {
+                return;
+            }
+            _customAnimationIndex = value;
+            var animator = AvatarController.Instance.Animator;
+            if (animator != null && animator.TryGetComponent<LegacyAsHumanoidPlayablesManager>(out var legacyAsHumanoidPlayablesManager))
+            {
+                UpdateCustomAnimationControls(TryAddCustomAnimation(legacyAsHumanoidPlayablesManager));
+            }
         }
     }
 }

@@ -7,4 +7,201 @@ ShaderVariantCollection:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: UniversalRPVariantCollection
-  m_Shaders: {}
+  m_Shaders:
+  - first: {fileID: 4800000, guid: 933532a4fcc9baf4fa0491de14d08ed7, type: 3}
+    second:
+      variants:
+      - keywords: 
+        passType: 13
+      - keywords: _ALPHATEST_ON
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _METALLICSPECGLOSSMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _METALLICSPECGLOSSMAP _NORMALMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+          _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _METALLICSPECGLOSSMAP _NORMALMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _METALLICSPECGLOSSMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _METALLICSPECGLOSSMAP _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _METALLICSPECGLOSSMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _NORMALMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _NORMALMAP _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _NORMALMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _OCCLUSIONMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _EMISSION _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _METALLICSPECGLOSSMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _METALLICSPECGLOSSMAP _NORMALMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _METALLICSPECGLOSSMAP _NORMALMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _METALLICSPECGLOSSMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _METALLICSPECGLOSSMAP _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _METALLICSPECGLOSSMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _NORMALMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _NORMALMAP _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _NORMALMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _OCCLUSIONMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _ALPHATEST_ON _PARALLAXMAP
+        passType: 13
+      - keywords: _EMISSION
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _NORMALMAP
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP _PARALLAXMAP
+          _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _NORMALMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _NORMALMAP _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _OCCLUSIONMAP _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _OCCLUSIONMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _METALLICSPECGLOSSMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _NORMALMAP
+        passType: 13
+      - keywords: _EMISSION _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _EMISSION _NORMALMAP _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _EMISSION _NORMALMAP _OCCLUSIONMAP _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _NORMALMAP _OCCLUSIONMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _NORMALMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _EMISSION _NORMALMAP _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _OCCLUSIONMAP
+        passType: 13
+      - keywords: _EMISSION _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _EMISSION _OCCLUSIONMAP _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _OCCLUSIONMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _PARALLAXMAP
+        passType: 13
+      - keywords: _EMISSION _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _EMISSION _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _NORMALMAP
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _NORMALMAP _OCCLUSIONMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _NORMALMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _NORMALMAP _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _OCCLUSIONMAP _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _OCCLUSIONMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _METALLICSPECGLOSSMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _NORMALMAP
+        passType: 13
+      - keywords: _NORMALMAP _OCCLUSIONMAP
+        passType: 13
+      - keywords: _NORMALMAP _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _NORMALMAP _OCCLUSIONMAP _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _NORMALMAP _OCCLUSIONMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _NORMALMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _NORMALMAP _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _NORMALMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _OCCLUSIONMAP
+        passType: 13
+      - keywords: _OCCLUSIONMAP _PARALLAXMAP
+        passType: 13
+      - keywords: _OCCLUSIONMAP _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _OCCLUSIONMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _PARALLAXMAP
+        passType: 13
+      - keywords: _PARALLAXMAP _SURFACE_TYPE_TRANSPARENT
+        passType: 13
+      - keywords: _SURFACE_TYPE_TRANSPARENT
+        passType: 13

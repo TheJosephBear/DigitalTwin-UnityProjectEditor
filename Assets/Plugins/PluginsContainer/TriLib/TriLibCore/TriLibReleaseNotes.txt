@@ -1,2 +1,3 @@
-﻿2.6.5:
-- Fixed CustomizableMaterialMapper gloss/rough value assignment.
+﻿2.6.8b:
+Changelog:
+- Fixed Unity 6 deprecation error.

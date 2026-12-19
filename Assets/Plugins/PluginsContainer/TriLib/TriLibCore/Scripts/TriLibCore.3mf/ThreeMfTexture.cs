@@ -1,6 +1,5 @@
 ﻿using System.Collections.Generic;
 using System.IO;
-using IxMilia.ThreeMf;
 using TriLibCore.Interfaces;
 using TriLibCore.Utils;
 using UnityEngine;

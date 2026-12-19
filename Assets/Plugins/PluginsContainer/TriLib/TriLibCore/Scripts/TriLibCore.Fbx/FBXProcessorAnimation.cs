@@ -266,9 +266,13 @@ namespace TriLibCore.Fbx
                 var animationStop = animationStack.GetLocalStop();
                 var step = (long)(Document.ConvertToFBXTime(1f / animationStack.FrameRate) * Reader.AssetLoaderContext.Options.ResampleFrequency);
 
-                for (var animationTime = animationStart; animationTime <= animationStop; animationTime += step)
+                if (step > 0)
                 {
-                    allAnimatedTimes.Add(animationTime);
+                    for (var animationTime = animationStart; animationTime <= animationStop; animationTime += step)
+                    {
+                        Reader.AssetLoaderContext.CancellationToken.ThrowIfCancellationRequested();
+                        allAnimatedTimes.Add(animationTime);
+                    }
                 }
 
                 foreach (var model in animationStack.AnimatedModels)
@@ -291,6 +295,7 @@ namespace TriLibCore.Fbx
                     {
                         foreach (var animationTime in allAnimatedTimes)
                         {
+                            Reader.AssetLoaderContext.CancellationToken.ThrowIfCancellationRequested();
                             if (animationTime > animationStop)
                             {
                                 continue;

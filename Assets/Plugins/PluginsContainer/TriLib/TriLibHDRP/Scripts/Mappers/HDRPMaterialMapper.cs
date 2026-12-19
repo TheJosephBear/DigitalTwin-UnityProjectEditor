@@ -2,6 +2,7 @@
 using System.Collections;
 using TriLibCore.General;
 using TriLibCore.Mappers;
+using TriLibCore.Utils;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
 
@@ -13,16 +14,21 @@ namespace TriLibCore.HDRP.Mappers
     /// </summary>
     [Serializable]
     [CreateAssetMenu(menuName = "TriLib/Mappers/Material/HDRP Material Mapper", fileName = "HDRPMaterialMapper")]
+    [Obsolete("Please use the new AutodeskInteractiveStandardMaterialMapper and glTF2StandardMaterialMapper instead.")]
     public class HDRPMaterialMapper : MaterialMapper
     {
         public bool ForceShaderVariantCollection;
         public override bool ConvertMaterialTextures => false;
         public override Material CutoutMaterialPreset => Resources.Load<Material>("Materials/HDRP/Standard/TriLibHDRPAlphaCutout");
+        public override Material CutoutMaterialPresetNoMetallicTexture => Resources.Load<Material>("Materials/HDRP/Standard/TriLibHDRPAlphaCutoutNoMetallicTexture");
         public override bool ExtractMetallicAndSmoothness => false;
         public override Material LoadingMaterial => Resources.Load<Material>("Materials/HDRP/TriLibHDRPLoading");
         public override Material MaterialPreset => Resources.Load<Material>("Materials/HDRP/Standard/TriLibHDRP");
+        public override Material MaterialPresetNoMetallicTexture => Resources.Load<Material>("Materials/HDRP/Standard/TriLibHDRPNoMetallicTexture");
         public override Material TransparentComposeMaterialPreset => Resources.Load<Material>("Materials/HDRP/Standard/TriLibHDRPAlpha");
+        public override Material TransparentComposeMaterialPresetNoMetallicTexture => Resources.Load<Material>("Materials/HDRP/Standard/TriLibHDRPAlphaNoMetallicTexture");
         public override Material TransparentMaterialPreset => Resources.Load<Material>("Materials/HDRP/Standard/TriLibHDRPAlpha");
+        public override Material TransparentMaterialPresetNoMetallicTexture => Resources.Load<Material>("Materials/HDRP/Standard/TriLibHDRPAlphaNoMetallicTexture");
         public override bool UsesCoroutines => true;
         public override bool UseShaderVariantCollection => ForceShaderVariantCollection;
         public override string GetDiffuseColorName(MaterialMapperContext materialMapperContext)
@@ -150,6 +156,11 @@ namespace TriLibCore.HDRP.Mappers
                 textureLoadingContext.MaterialMapperContext.VirtualMaterial.EnableKeyword("_EMISSIVE_COLOR_MAP");
                 textureLoadingContext.MaterialMapperContext.VirtualMaterial.GlobalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
                 textureLoadingContext.MaterialMapperContext.VirtualMaterial.SetProperty("_EmissiveIntensity", 1f);
+                if (textureLoadingContext.UnityTexture != TriLibCore.Textures.DefaultTextures.White)
+                {
+                    textureLoadingContext.MaterialMapperContext.VirtualMaterial.SetProperty("_EmissiveColor", Color.white);
+                    textureLoadingContext.MaterialMapperContext.VirtualMaterial.SetProperty("_EmissiveColorLDR", Color.white);
+                }
             }
             else
             {
@@ -212,10 +223,10 @@ namespace TriLibCore.HDRP.Mappers
                 yield break;
             }
             var graphicsFormat = GraphicsFormat.R8G8B8A8_UNorm;
-            var renderTexture = new RenderTexture(maskBaseTexture.width, maskBaseTexture.height, 0, graphicsFormat);
-            renderTexture.name = $"{(string.IsNullOrWhiteSpace(maskBaseTexture.name) ? "Unnamed" : maskBaseTexture.name)}_Mask";
-            renderTexture.useMipMap = false;
-            renderTexture.autoGenerateMips = false;
+            var options = materialMapperContext.Context.Options;
+            var width = maskBaseTexture.width;
+            var height = maskBaseTexture.height;
+            var maskName = $"{(string.IsNullOrWhiteSpace(maskBaseTexture.name) ? "Unnamed" : maskBaseTexture.name)}_Mask";
             var material = new Material(Shader.Find("Hidden/TriLib/BuildHDRPMask"));
             if (hdrpVirtualMaterial.MetallicTexture != null)
             {
@@ -229,17 +240,46 @@ namespace TriLibCore.HDRP.Mappers
             {
                 material.SetTexture("_DetailMaskTex", hdrpVirtualMaterial.DetailMaskTexture);
             }
-            Graphics.Blit(null, renderTexture, material);
-            if (renderTexture.useMipMap)
+            Texture maskTexture;
+            if (options.ConvertTexturesAs2D)
             {
-                renderTexture.GenerateMips();
+                var renderTexture = RenderTexture.GetTemporary(width, height, 0, graphicsFormat);
+                Graphics.Blit(null, renderTexture, material);
+                var texture2D = new Texture2D(width, height, graphicsFormat, options.GenerateMipmaps ? TextureCreationFlags.MipChain : TextureCreationFlags.None)
+                {
+                    name = maskName
+                };
+                TextureUtils.CopyTextureCPU(renderTexture, texture2D, options.GenerateMipmaps, false);
+                Graphics.SetRenderTarget(null);
+                RenderTexture.ReleaseTemporary(renderTexture);
+                if (options.TextureCompressionQuality != TextureCompressionQuality.NoCompression && (width & 3) == 0 && (height & 3) == 0)
+                {
+                    texture2D.Compress(options.TextureCompressionQuality == TextureCompressionQuality.Best);
+                }
+                texture2D.Apply(options.GenerateMipmaps, options.MarkTexturesNoLongerReadable);
+                materialMapperContext.Context.AddAllocation(texture2D, true);
+                maskTexture = texture2D;
             }
-            if (materialMapperContext.Context.Options.UseMaterialKeywords)
+            else
             {
-                materialMapperContext.UnityMaterial.EnableKeyword("_MASKMAP");
+                var renderTexture = new RenderTexture(width, height, 0, graphicsFormat)
+                {
+                    name = maskName,
+                    useMipMap = TextureUtils.CanUseRenderTextureMipMaps(materialMapperContext.Context, width, height),
+                    autoGenerateMips = false
+                };
+                Graphics.Blit(null, renderTexture, material);
+                if (renderTexture.useMipMap)
+                {
+                    renderTexture.GenerateMips();
+                }
+                materialMapperContext.Context.AddAllocation(renderTexture);
+                maskTexture = renderTexture;
             }
-            materialMapperContext.UnityMaterial.SetTexture("_MaskMap", renderTexture);
-            materialMapperContext.VirtualMaterial.TextureProperties.Add("_MaskMap", renderTexture);
+            materialMapperContext.Context.AddUsedTexture(maskTexture);
+            materialMapperContext.UnityMaterial.EnableKeyword("_MASKMAP");
+            materialMapperContext.UnityMaterial.SetTexture("_MaskMap", maskTexture);
+            materialMapperContext.VirtualMaterial.TextureProperties.Add("_MaskMap", maskTexture);
             if (Application.isPlaying)
             {
                 Destroy(material);
@@ -260,8 +300,8 @@ namespace TriLibCore.HDRP.Mappers
             var value = materialMapperContext.Material.GetGenericColorValueMultiplied(GenericMaterialProperty.DiffuseColor, materialMapperContext);
             value.a *= materialMapperContext.Material.GetGenericFloatValueMultiplied(GenericMaterialProperty.AlphaValue);
             materialMapperContext.VirtualMaterial.HasAlpha |= value.a < 1f;
-            materialMapperContext.VirtualMaterial.SetProperty("_BaseColor", materialMapperContext.Context.Options.ApplyGammaCurveToMaterialColors ? value.gamma : value);
-            materialMapperContext.VirtualMaterial.SetProperty("_Color", materialMapperContext.Context.Options.ApplyGammaCurveToMaterialColors ? value.gamma : value);
+            materialMapperContext.VirtualMaterial.SetProperty("_BaseColor", ConvertMaterialColor(materialMapperContext, value));
+            materialMapperContext.VirtualMaterial.SetProperty("_Color", ConvertMaterialColor(materialMapperContext, value));
             yield break;
         }
 
@@ -277,8 +317,8 @@ namespace TriLibCore.HDRP.Mappers
         private IEnumerable CheckEmissionColor(MaterialMapperContext materialMapperContext)
         {
             var value = materialMapperContext.Material.GetGenericColorValueMultiplied(GenericMaterialProperty.EmissionColor, materialMapperContext);
-            materialMapperContext.VirtualMaterial.SetProperty("_EmissiveColor", materialMapperContext.Context.Options.ApplyGammaCurveToMaterialColors ? value.gamma : value);
-            materialMapperContext.VirtualMaterial.SetProperty("_EmissiveColorLDR", materialMapperContext.Context.Options.ApplyGammaCurveToMaterialColors ? value.gamma : value);
+            materialMapperContext.VirtualMaterial.SetProperty("_EmissiveColor", ConvertMaterialColor(materialMapperContext, value));
+            materialMapperContext.VirtualMaterial.SetProperty("_EmissiveColorLDR", ConvertMaterialColor(materialMapperContext, value));
             if (value != Color.black)
             {
                 materialMapperContext.VirtualMaterial.GlobalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;

@@ -27,9 +27,9 @@ namespace TriLibCore.Utils
         /// </param>
         public static void ApplyTexture2D(TextureLoadingContext textureLoadingContext, bool procedural)
         {
-            if (textureLoadingContext.UnityTexture == null ||
+            if (!(textureLoadingContext.UnityTexture is Texture2D unityTexture) ||
                 textureLoadingContext.TextureProcessed ||
-                !textureLoadingContext.UnityTexture.isReadable)
+                !unityTexture.isReadable)
             {
                 return;
             }
@@ -42,16 +42,13 @@ namespace TriLibCore.Utils
             // Apply changes and optionally compress the texture.
             if ((procedural && textureLoadingContext.Context.Options.ConvertTexturesAs2D) || !procedural)
             {
-                var unityTexture = (Texture2D)textureLoadingContext.UnityTexture;
-
                 // Apply changes if not using Unity's native texture loader.
                 if (procedural || !textureLoadingContext.Context.Options.UseUnityNativeTextureLoader)
                 {
-                    unityTexture.Apply(textureLoadingContext.Context.Options.GenerateMipmaps, false);
-
                     if (textureLoadingContext.Context.Options.TextureCompressionQuality != TextureCompressionQuality.NoCompression &&
                         CanCompress(textureLoadingContext))
                     {
+                        unityTexture.Apply(textureLoadingContext.Context.Options.GenerateMipmaps, false);
                         unityTexture.Compress(textureLoadingContext.Context.Options.TextureCompressionQuality == TextureCompressionQuality.Best);
                     }
                 }
@@ -89,7 +86,7 @@ namespace TriLibCore.Utils
                 height,
                 0,
                 renderTextureFormat,
-                textureLoadingContext.Context.Options.LoadTexturesAsSRGB ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
+                IsSRGBTexture(textureLoadingContext) ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
             );
 
             if (!renderTexture.IsCreated())
@@ -116,7 +113,7 @@ namespace TriLibCore.Utils
                 textureFormat
             );
 
-            textureLoadingContext.Context.Allocations.Add(texture2D);
+            textureLoadingContext.Context.AddAllocation(texture2D, true);
             CopyTextureCPU(renderTexture, texture2D, textureLoadingContext.Context.Options.GenerateMipmaps, false);
             textureLoadingContext.UnityTexture = texture2D;
             textureLoadingContext.UnityTexture.name = $"{GetValidName(textureLoadingContext)}_transparent";
@@ -233,7 +230,7 @@ namespace TriLibCore.Utils
                     (int)(height * scaleFactor),
                     0,
                     renderTextureFormat,
-                    textureLoadingContext.Context.Options.LoadTexturesAsSRGB ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
+                    IsSRGBTexture(textureLoadingContext) ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
                 );
 
                 if (!renderTexture.IsCreated())
@@ -249,10 +246,10 @@ namespace TriLibCore.Utils
                     (int)(height * scaleFactor),
                     0,
                     renderTextureFormat,
-                    textureLoadingContext.Context.Options.LoadTexturesAsSRGB ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
+                    IsSRGBTexture(textureLoadingContext) ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
                 )
                 {
-                    useMipMap = false,
+                    useMipMap = CanUseRenderTextureMipMaps(textureLoadingContext.Context, (int)(width * scaleFactor), (int)(height * scaleFactor)),
                     autoGenerateMips = false
                 };
             }
@@ -279,13 +276,13 @@ namespace TriLibCore.Utils
                     textureFormat
                 );
 
-                textureLoadingContext.Context.Allocations.Add(texture2D);
+                textureLoadingContext.Context.AddAllocation(texture2D, true);
                 CopyTextureCPU(renderTexture, texture2D, textureLoadingContext.Context.Options.GenerateMipmaps, false);
                 textureLoadingContext.UnityTexture = texture2D;
             }
             else
             {
-                textureLoadingContext.Context.Allocations.Add(renderTexture);
+                textureLoadingContext.Context.AddAllocation(renderTexture);
                 textureLoadingContext.UnityTexture = renderTexture;
             }
 
@@ -361,7 +358,7 @@ namespace TriLibCore.Utils
             texture2D.wrapModeU = textureLoadingContext.Texture.WrapModeU;
             texture2D.wrapModeV = textureLoadingContext.Texture.WrapModeV;
 
-            textureLoadingContext.Context.Allocations.Add(texture2D);
+            textureLoadingContext.Context.AddAllocation(texture2D, textureLoadingContext.HasValidEmbeddedDataStream);
             textureLoadingContext.OriginalUnityTexture = textureLoadingContext.UnityTexture = texture2D;
             textureLoadingContext.OriginalUnityTexture.name = textureLoadingContext.UnityTexture.name = textureLoadingContext.Texture.Name;
             textureLoadingContext.TextureCreated = true;
@@ -380,12 +377,47 @@ namespace TriLibCore.Utils
         /// </param>
         public static void ExtractChannelData(int channelIndex, TextureLoadingContext textureLoadingContext, string suffix = "")
         {
+            ProcessChannelData("Hidden/TriLib/ExtractChannelData", channelIndex, textureLoadingContext, suffix);
+        }
+
+        /// <summary>
+        /// Inverts a specific color channel (e.g., R, G, B, A) from the original Unity texture
+        /// and updates the Unity texture in the <paramref name="textureLoadingContext"/> with the inverted channel data.
+        /// </summary>
+        /// <param name="channelIndex">The index of the channel to invert (0 for Red, 1 for Green, 2 for Blue, 3 for Alpha).</param>
+        /// <param name="textureLoadingContext">
+        /// The <see cref="TextureLoadingContext"/> that contains the source texture and receives the new texture.
+        /// </param>
+        /// <param name="suffix">
+        /// A string suffix added to the resulting texture's name for clarity (e.g., "roughness").
+        /// </param>
+        public static void InvertChannelData(int channelIndex, TextureLoadingContext textureLoadingContext, string suffix = "")
+        {
+            ProcessChannelData("Hidden/TriLib/InvertChannelData", channelIndex, textureLoadingContext, suffix);
+        }
+
+        /// <summary>
+        /// Determines whether a persistent <see cref="RenderTexture"/> of the given size can be created with mipmaps,
+        /// honoring <see cref="AssetLoaderOptions.GenerateMipmaps"/> and the platform non-power-of-two support.
+        /// </summary>
+        /// <param name="assetLoaderContext">The <see cref="AssetLoaderContext"/> whose options are checked.</param>
+        /// <param name="width">The render texture width.</param>
+        /// <param name="height">The render texture height.</param>
+        /// <returns><c>true</c> if mipmaps should be generated; otherwise, <c>false</c>.</returns>
+        public static bool CanUseRenderTextureMipMaps(AssetLoaderContext assetLoaderContext, int width, int height)
+        {
+            return assetLoaderContext.Options.GenerateMipmaps &&
+                   (SystemInfo.npotSupport == NPOTSupport.Full || Mathf.IsPowerOfTwo(width) && Mathf.IsPowerOfTwo(height));
+        }
+
+        private static void ProcessChannelData(string shaderName, int channelIndex, TextureLoadingContext textureLoadingContext, string suffix)
+        {
             if (textureLoadingContext.OriginalUnityTexture == null || textureLoadingContext.UnityTexture == null)
             {
                 return;
             }
 
-            var shader = Shader.Find("Hidden/TriLib/ExtractChannelData");
+            var shader = Shader.Find(shaderName);
             var material = new Material(shader)
             {
                 mainTexture = textureLoadingContext.OriginalUnityTexture
@@ -410,7 +442,7 @@ namespace TriLibCore.Utils
                     (int)(height * scaleFactor),
                     0,
                     renderTextureFormat,
-                    textureLoadingContext.Context.Options.LoadTexturesAsSRGB ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
+                    IsSRGBTexture(textureLoadingContext) ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
                 );
 
                 if (!renderTexture.IsCreated())
@@ -426,10 +458,10 @@ namespace TriLibCore.Utils
                     (int)(height * scaleFactor),
                     0,
                     renderTextureFormat,
-                    textureLoadingContext.Context.Options.LoadTexturesAsSRGB ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
+                    IsSRGBTexture(textureLoadingContext) ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
                 )
                 {
-                    useMipMap = false,
+                    useMipMap = CanUseRenderTextureMipMaps(textureLoadingContext.Context, (int)(width * scaleFactor), (int)(height * scaleFactor)),
                     autoGenerateMips = false
                 };
             }
@@ -453,13 +485,13 @@ namespace TriLibCore.Utils
                     textureFormat
                 );
 
-                textureLoadingContext.Context.Allocations.Add(texture2D);
+                textureLoadingContext.Context.AddAllocation(texture2D, true);
                 CopyTextureCPU(renderTexture, texture2D, textureLoadingContext.Context.Options.GenerateMipmaps, false);
                 textureLoadingContext.UnityTexture = texture2D;
             }
             else
             {
-                textureLoadingContext.Context.Allocations.Add(renderTexture);
+                textureLoadingContext.Context.AddAllocation(renderTexture);
                 textureLoadingContext.UnityTexture = renderTexture;
             }
 
@@ -533,7 +565,7 @@ namespace TriLibCore.Utils
                 textureFormat
             );
 
-            textureLoadingContext.Context.Allocations.Add(texture2D);
+            textureLoadingContext.Context.AddAllocation(texture2D, true);
             CopyTextureCPU(renderTexture, texture2D, textureLoadingContext.Context.Options.GenerateMipmaps, false);
             textureLoadingContext.UnityTexture = texture2D;
 
@@ -559,7 +591,7 @@ namespace TriLibCore.Utils
         /// </param>
         public static void FixNPOTTexture(TextureLoadingContext textureLoadingContext)
         {
-            if (textureLoadingContext.UnityTexture == null)
+            if (!(textureLoadingContext.UnityTexture is Texture2D))
             {
                 return;
             }
@@ -615,8 +647,8 @@ namespace TriLibCore.Utils
                 CopyTextureCPU(renderTexture, newTexture, true, false);
                 RenderTexture.ReleaseTemporary(renderTexture);
 
-                textureLoadingContext.Context.Allocations.Remove(oldTexture);
-                textureLoadingContext.Context.Allocations.Add(newTexture);
+                textureLoadingContext.Context.RemoveAllocation(oldTexture);
+                textureLoadingContext.Context.AddAllocation(newTexture, textureLoadingContext.HasValidEmbeddedDataStream);
 
                 if (Application.isPlaying)
                 {
@@ -722,7 +754,7 @@ namespace TriLibCore.Utils
                 textureLoadingContext.Width = texture2D.width;
                 textureLoadingContext.Height = texture2D.height;
 
-                textureLoadingContext.Context.Allocations.Add(texture2D);
+                textureLoadingContext.Context.AddAllocation(texture2D, textureLoadingContext.HasValidEmbeddedDataStream);
                 textureLoadingContext.UnityTexture = textureLoadingContext.OriginalUnityTexture = texture2D;
                 textureLoadingContext.TextureLoaded = true;
                 textureLoadingContext.TextureCreated = true;
@@ -795,7 +827,7 @@ namespace TriLibCore.Utils
                     (int)(height * scaleFactor),
                     0,
                     renderTextureFormat,
-                    textureLoadingContext.Context.Options.LoadTexturesAsSRGB ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
+                    IsSRGBTexture(textureLoadingContext) ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
                 );
 
                 if (!renderTexture.IsCreated())
@@ -811,10 +843,10 @@ namespace TriLibCore.Utils
                     (int)(height * scaleFactor),
                     0,
                     renderTextureFormat,
-                    textureLoadingContext.Context.Options.LoadTexturesAsSRGB ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
+                    IsSRGBTexture(textureLoadingContext) ? RenderTextureReadWrite.sRGB : RenderTextureReadWrite.Linear
                 )
                 {
-                    useMipMap = false,
+                    useMipMap = CanUseRenderTextureMipMaps(textureLoadingContext.Context, (int)(width * scaleFactor), (int)(height * scaleFactor)),
                     autoGenerateMips = false
                 };
             }
@@ -841,13 +873,13 @@ namespace TriLibCore.Utils
                     textureFormat
                 );
 
-                textureLoadingContext.Context.Allocations.Add(texture2D);
+                textureLoadingContext.Context.AddAllocation(texture2D, true);
                 CopyTextureCPU(renderTexture, texture2D, textureLoadingContext.Context.Options.GenerateMipmaps, false);
                 textureLoadingContext.UnityTexture = texture2D;
             }
             else
             {
-                textureLoadingContext.Context.Allocations.Add(renderTexture);
+                textureLoadingContext.Context.AddAllocation(renderTexture);
                 textureLoadingContext.UnityTexture = renderTexture;
             }
 
@@ -933,7 +965,8 @@ namespace TriLibCore.Utils
                 width,
                 height,
                 textureFormat,
-                textureCreationFlags.HasFlag(TextureCreationFlags.MipChain)
+                textureCreationFlags.HasFlag(TextureCreationFlags.MipChain),
+                !GraphicsFormatUtility.IsSRGBFormat(graphicsFormat)
             );
         }
 
@@ -968,7 +1001,13 @@ namespace TriLibCore.Utils
         private static RenderTextureFormat GetRenderTextureFormat(UnityEngine.TextureFormat textureFormat, bool sRGB)
         {
             var format = GraphicsFormatUtility.GetGraphicsFormat(textureFormat, sRGB);
-            return GraphicsFormatUtility.GetRenderTextureFormat(format);
+            var renderTextureFormat = GraphicsFormatUtility.GetRenderTextureFormat(format);
+            if (!SystemInfo.SupportsRenderTextureFormat(renderTextureFormat))
+            {
+                renderTextureFormat = RenderTextureFormat.ARGB32;
+            }
+
+            return renderTextureFormat;
         }
 
         /// <summary>
@@ -1064,7 +1103,7 @@ namespace TriLibCore.Utils
 
         /// <summary>
         /// Determines if a texture should be treated as sRGB based on its type and the <see cref="AssetLoaderOptions.LoadTexturesAsSRGB"/> option.
-        /// Normal maps are never treated as sRGB.
+        /// Normal, metallic, glossiness/roughness, occlusion and displacement maps are never treated as sRGB.
         /// </summary>
         /// <param name="textureLoadingContext">The texture context to evaluate.</param>
         /// <returns>
@@ -1072,7 +1111,20 @@ namespace TriLibCore.Utils
         /// </returns>
         private static bool IsSRGBTexture(TextureLoadingContext textureLoadingContext)
         {
-            return !IsNormalMapTexture(textureLoadingContext) && textureLoadingContext.Context.Options.LoadTexturesAsSRGB;
+            if (!textureLoadingContext.Context.Options.LoadTexturesAsSRGB || IsNormalMapTexture(textureLoadingContext))
+            {
+                return false;
+            }
+            switch (textureLoadingContext.TextureType)
+            {
+                case TextureType.Metalness:
+                case TextureType.GlossinessOrRoughness:
+                case TextureType.Occlusion:
+                case TextureType.Displacement:
+                    return false;
+                default:
+                    return true;
+            }
         }
 
         /// <summary>

@@ -15,6 +15,11 @@ namespace TriLibCore.Ply
     public partial class PlyProcessor
     {
         private PlyReader _reader;
+        /// <summary>
+        /// Working set the polygon tessellator reuses across faces.
+        /// </summary>
+        private readonly DefaultPool _tessellationPool = new DefaultPool();
+
         private IList<Vector3> _allVertices;
         private IList<Vector3> _allNormals;
         private IList<Color> _allColors;
@@ -227,8 +232,14 @@ namespace TriLibCore.Ply
             {
                 element.AllocateData();
                 var propertyCount = element.Properties.Count;
+                var readCount = 0;
                 for (var i = 0; i < element.Count; i++)
                 {
+                    if (IsElementDataExhausted(littleEndian, littleEndianBinaryReader, bigEndian, bigEndianBinaryReader, plyStreamReader))
+                    {
+                        break;
+                    }
+
                     var propertyOffset = 0;
                     foreach (var property in element.Properties.Values)
                     {
@@ -236,7 +247,11 @@ namespace TriLibCore.Ply
                         element.SetData(i, propertyOffset, value);
                         propertyOffset++;
                     }
+
+                    readCount++;
                 }
+
+                element.Count = readCount;
             }
 
             List<IMaterial> allMaterials = null;
@@ -404,7 +419,7 @@ namespace TriLibCore.Ply
                                 var vertex = ListUtils.FixIndex(PlyValue.GetIntValue(index, vertexIndicesProp.ItemType), _allVertices);
                                 contourVertices[i] = new ContourVertex(new Vec3(vertex.x, vertex.y, vertex.z), BuildVertexData(triGeometry, _geometryGroup, PlyValue.GetIntValue(vertexIndices[i], vertexIndicesProp.ItemType), texCoord, texCoordProp, i));
                             }
-                            Helpers.Tesselate(contourVertices, _reader.AssetLoaderContext, triGeometry, _geometryGroup, true);
+                            Helpers.Tesselate(contourVertices, _reader.AssetLoaderContext, triGeometry, _geometryGroup, true, _tessellationPool);
                         }
                         else
                         {
@@ -498,6 +513,30 @@ namespace TriLibCore.Ply
                 tangent: default,
                 color: ListUtils.FixIndex(vertexIndex, _allColors),
                 uv0: uv);
+        }
+
+        /// <summary>
+        /// Determines whether the element data has been read to its end.
+        /// </summary>
+        /// <param name="littleEndian">Whether the file holds little endian binary data.</param>
+        /// <param name="littleEndianBinaryReader">The reader for little endian binary data.</param>
+        /// <param name="bigEndian">Whether the file holds big endian binary data.</param>
+        /// <param name="bigEndianBinaryReader">The reader for big endian binary data.</param>
+        /// <param name="plyStreamReader">The reader for text data.</param>
+        /// <returns><see langword="true"/> when no data is left; otherwise, <see langword="false"/>.</returns>
+        private static bool IsElementDataExhausted(bool littleEndian, BinaryReader littleEndianBinaryReader, bool bigEndian, BigEndianBinaryReader bigEndianBinaryReader, PlyStreamReader plyStreamReader)
+        {
+            if (littleEndian)
+            {
+                return littleEndianBinaryReader.BaseStream.Position >= littleEndianBinaryReader.BaseStream.Length;
+            }
+
+            if (bigEndian)
+            {
+                return bigEndianBinaryReader.BaseStream.Position >= bigEndianBinaryReader.BaseStream.Length;
+            }
+
+            return plyStreamReader.EndOfStream;
         }
 
         private static bool CanRead(BinaryReader binaryReader, int size)

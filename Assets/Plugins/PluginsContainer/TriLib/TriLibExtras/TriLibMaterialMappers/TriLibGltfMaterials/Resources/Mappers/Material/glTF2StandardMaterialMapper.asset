@@ -12,6 +12,5 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c1b706acf04f7d94185154700f825aa7, type: 3}
   m_Name: glTF2StandardMaterialMapper
   m_EditorClassIdentifier: 
-  CheckingOrder: 0
+  CheckingOrder: 2
   DisableAlpha: 0
-  ForceShaderVariantCollection: 0

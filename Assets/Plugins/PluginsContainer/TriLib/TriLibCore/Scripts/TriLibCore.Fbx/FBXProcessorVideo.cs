@@ -134,7 +134,7 @@ namespace TriLibCore.Fbx
                     List<byte> bytes = null;
                     for (var i = 0; i < content.Properties.ArrayLength;)
                     {
-                        if (i >= content.Properties.Values.Count)
+                        if (i >= content.Properties.ValueCount)
                         {
                             break;
                         }
@@ -149,6 +149,19 @@ namespace TriLibCore.Fbx
                         var contentStream = new MemoryStream();
                         bytes.ToMemoryStream(ref contentStream);
                         video.ContentStream = contentStream;
+                    }
+                }
+                else if (content.Properties.TryGetRawBuffer(out var rawContent, out var rawContentLength))
+                {
+                    if (!FileUtils.TrySaveFileAtPersistentDataPath(
+                            Reader.AssetLoaderContext,
+                            video.Name,
+                            video.Filename ?? video.RelativeFilename,
+                            rawContent,
+                            rawContentLength,
+                            out video.ResolvedFilename))
+                    {
+                        video.ContentStream = new MemoryStream(rawContent, 0, rawContentLength, false, true);
                     }
                 }
                 else

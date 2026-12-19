@@ -27,7 +27,7 @@ namespace TriLibCore.Fbx
 
         public int ElementsCount => _values.Count / _elementsCount;
 
-        public IList<float> GetValues(int vertexIndex, int polygonIndex, int polygonVertexIndex)
+        public float[] GetValues(int vertexIndex, int polygonIndex, int polygonVertexIndex)
         {
             switch (_mappingType)
             {
@@ -71,9 +71,8 @@ namespace TriLibCore.Fbx
             return Mathf.Clamp(index, 0, _weights.Count - 1);
         }
 
-        private IList<float> GetValuesByVertex(int vertexIndex)
+        private float[] GetValuesByVertex(int vertexIndex)
         {
-            Array.Clear(_elements, 0, _elementsCount);
             var baseIndex = _byIndexMapping ? _indices[vertexIndex] * _elementsCount : vertexIndex * _elementsCount;
             for (var i = 0; i < _elementsCount; i++)
             {
@@ -84,9 +83,8 @@ namespace TriLibCore.Fbx
             return _elements;
         }
 
-        private IList<float> GetValuesAllSame()
+        private float[] GetValuesAllSame()
         {
-            Array.Clear(_elements, 0, _elementsCount);
             var baseIndex = 0;
             for (var i = 0; i < _elementsCount; i++)
             {
@@ -97,9 +95,8 @@ namespace TriLibCore.Fbx
             return _elements;
         }
 
-        private IList<float> GetValuesByPolygon(int polygonIndex)
+        private float[] GetValuesByPolygon(int polygonIndex)
         {
-            Array.Clear(_elements, 0, _elementsCount);
             var baseIndex = _byIndexMapping ? _indices[polygonIndex] * _elementsCount : polygonIndex * _elementsCount;
             for (var i = 0; i < _elementsCount; i++)
             {
@@ -117,9 +114,8 @@ namespace TriLibCore.Fbx
             return _elements;
         }
 
-        private IList<float> GetValuesByPolygonVertex(int polygonVertexIndex)
+        private float[] GetValuesByPolygonVertex(int polygonVertexIndex)
         {
-            Array.Clear(_elements, 0, _elementsCount);
             var baseIndex = _byIndexMapping ? _indices[polygonVertexIndex] * _elementsCount : polygonVertexIndex * _elementsCount;
             for (var i = 0; i < _elementsCount; i++)
             {
