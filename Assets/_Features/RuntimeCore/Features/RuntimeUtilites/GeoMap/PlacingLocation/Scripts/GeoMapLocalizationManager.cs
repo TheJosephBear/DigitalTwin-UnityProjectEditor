@@ -47,6 +47,7 @@ public class GeoMapLocalizationManager: Singleton<GeoMapLocalizationManager> {
     ModelGeneratorUI _generatorUI;
     string _pendingGeneration;
     bool _lastLockToggle = false;
+    bool _creatingCopy = false; // CreateBaseMapCopyCoroutine is running (it takes frames)
     bool _firstOpen = false; // the new project's first placing: the camera has no view of the model to keep yet
     float _opacity = -1f; // the copy's opacity, ModelTransparency until the slider changes it (kept for the next opening)
     float Opacity => _opacity >= 0f ? _opacity : ModelTransparency;
@@ -78,11 +79,16 @@ public class GeoMapLocalizationManager: Singleton<GeoMapLocalizationManager> {
 
     IEnumerator SetupCoroutine() {
         if (MapManager.Instance.IsBaseMapUploaded()) {
+            // Setup can come twice in a row (the HUD's button changes the state, which sets up too, then sets up
+            // again): the second waits for the copy the first is making instead of making another
+            while (_creatingCopy) yield return null;
             if (_baseMapCopy == null) {
                 // Another loading (e.g. opening the project) may be showing it already, then it hides it too
                 bool showLoading = !LoadingScreenUI.IsVisible;
                 if (showLoading) UIManager.Instance.ShowUI(UIType.LoadingScreen);
+                _creatingCopy = true;
                 yield return CoroutineUtils.TryCoroutine(CreateBaseMapCopyCoroutine(), Debug.LogException);
+                _creatingCopy = false;
                 if (showLoading) UIManager.Instance.HideUI(UIType.LoadingScreen);
             } else {
                 // Starts where the model is, a previous session may have left it elsewhere without placing it
@@ -90,6 +96,12 @@ public class GeoMapLocalizationManager: Singleton<GeoMapLocalizationManager> {
                 ResetCopyToBaseMap();
                 HideBaseMap();
             }
+        }
+
+        // A geolocated model: the map opens on its place, at its scale, so the copy lies where it was placed
+        if (_baseMapCopy != null && _geoData != null && (_geoData.latitude != 0f || _geoData.longtitude != 0f)) {
+            GeoMapManager.Instance.ShowCoordinatesAt(MapManager.Instance.GetBaseMap().transform.position,
+                _geoData.latitude, _geoData.longtitude);
         }
 
         CaptureFollowers();
@@ -296,6 +308,16 @@ public class GeoMapLocalizationManager: Singleton<GeoMapLocalizationManager> {
         } else {
             _copyCenterLocal = Vector3.zero;
         }
+    }
+
+    /// <summary>The map at the models' scale (1 unit = 1 m), keeping what is under the model's centre (or the camera).</summary>
+    public void ShowModelScale() {
+        GeoMapManager geo = GeoMapManager.Instance;
+        Vector3 point = _baseMapCopy != null && _baseMapCopy.activeInHierarchy
+            ? _baseMapCopy.transform.TransformPoint(_copyCenterLocal)
+            : geo.vcam.transform.position;
+        point.y = geo.OnlineMapsReff.transform.position.y;
+        geo.ShowModelScaleAt(point);
     }
 
     public void ZoomMap(float value) {

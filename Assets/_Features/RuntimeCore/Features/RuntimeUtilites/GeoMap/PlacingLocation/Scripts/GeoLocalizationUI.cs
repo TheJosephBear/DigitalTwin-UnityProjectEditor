@@ -61,6 +61,10 @@ public class GeoLocalizationUI : UIBehaviour {
         GeoMapLocalizationManager.Instance.ToggleLock(toggleValue);
     }
 
+    public void OnShowModelScale() {
+        GeoMapLocalizationManager.Instance.ShowModelScale();
+    }
+
     public void OnZoomSliderUpdate(float value) {
         GeoMapLocalizationManager.Instance.ZoomMap(value);
     }
