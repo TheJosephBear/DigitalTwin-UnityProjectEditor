@@ -1,0 +1,60 @@
+.loading-card {
+    width: 600px;
+    max-width: 92%;
+    align-items: stretch;
+    padding: 30px 32px 22px 32px;
+}
+
+.loading-title {
+    -unity-text-align: middle-center;
+    font-size: 26px;
+}
+
+.loading-subtitle {
+    -unity-text-align: middle-center;
+    font-size: 14px;
+}
+
+.loading-track {
+    height: 14px;
+    margin-top: 22px;
+    border-radius: 7px;
+    background-color: var(--dt-accent-soft);
+    overflow: hidden;
+}
+
+.loading-fill {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    border-radius: 7px;
+    background-color: var(--dt-accent);
+}
+
+.loading-percent {
+    -unity-text-align: middle-center;
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: var(--dt-accent);
+    margin: 8px 0 0 0;
+    padding: 0;
+}
+
+.loading-status {
+    -unity-text-align: middle-center;
+    font-size: 15px;
+    color: var(--dt-text);
+    margin: 14px 0 0 0;
+    padding: 0;
+    white-space: normal;
+    min-height: 22px;
+}
+
+.loading-footer {
+    flex-direction: row;
+    justify-content: flex-end;
+    margin-top: 16px;
+    min-height: 30px;
+}

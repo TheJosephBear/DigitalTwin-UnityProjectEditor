@@ -1,0 +1,35 @@
+.new-project-card {
+    width: 820px;
+    max-width: 94%;
+    padding: 30px 28px 18px 28px;
+}
+
+.new-project-card .dt-title,
+.new-project-card .dt-subtitle {
+    margin-left: 8px;
+}
+
+.new-project-footer {
+    flex-direction: row;
+    margin: 16px 8px 0 8px;
+}
+
+.dt-choice {
+    cursor: link;
+}
+
+.new-project-image--upload {
+    background-image: url("project://database/Assets/_Features/ProjectList/UI/NewProject/Images/upload.png");
+}
+
+.new-project-image--generate {
+    background-image: url("project://database/Assets/_Features/ProjectList/UI/NewProject/Images/generate.png");
+}
+
+.new-project-image--aerial {
+    background-image: url("project://database/Assets/_Features/ProjectList/UI/NewProject/Images/aerial.png");
+}
+
+.new-project-image--colored {
+    background-image: url("project://database/Assets/_Features/ProjectList/UI/NewProject/Images/colored.png");
+}

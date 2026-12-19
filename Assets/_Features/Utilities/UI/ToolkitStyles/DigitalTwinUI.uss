@@ -1,0 +1,168 @@
+/* Shared look of the UI Toolkit screens (loading screen, new project, model generator): white cards on a dimmed
+   background, purple accent. Each UXML adds this file with <Style src="...">. */
+
+:root {
+    --dt-accent: #5B3FB5;
+    --dt-accent-hover: #4A3196;
+    --dt-accent-soft: #EEEAF9;
+    --dt-accent-soft-hover: #E2DBF6;
+    --dt-text: #1E1B2E;
+    --dt-text-muted: #6B6880;
+    --dt-card: #FFFFFF;
+    --dt-dim: rgba(24, 22, 36, 0.55);
+    --dt-border: #E3E0EC;
+}
+
+/* Full-screen layer that dims what is behind and catches the clicks */
+.dt-overlay {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    background-color: var(--dt-dim);
+    align-items: center;
+    justify-content: center;
+}
+
+.dt-hidden {
+    display: none;
+}
+
+.dt-card {
+    background-color: var(--dt-card);
+    border-radius: 18px;
+    padding: 28px 32px 24px 32px;
+}
+
+.dt-title {
+    font-size: 30px;
+    -unity-font-style: bold;
+    color: var(--dt-text);
+    margin: 0;
+    padding: 0;
+    white-space: normal;
+}
+
+.dt-subtitle {
+    font-size: 15px;
+    color: var(--dt-text-muted);
+    margin: 4px 0 0 0;
+    padding: 0;
+    white-space: normal;
+}
+
+/* Text button: "← Zpět", "Zrušit" */
+.dt-link {
+    background-color: rgba(0, 0, 0, 0);
+    border-width: 0;
+    color: var(--dt-accent);
+    -unity-font-style: bold;
+    font-size: 15px;
+    padding: 6px 2px;
+    margin: 0;
+}
+
+.dt-link:hover {
+    color: var(--dt-accent-hover);
+}
+
+/* Pill buttons of the map bar */
+.dt-button {
+    border-radius: 22px;
+    border-width: 0;
+    height: 44px;
+    padding: 0 22px;
+    margin: 0 6px;
+    font-size: 15px;
+    -unity-font-style: bold;
+    background-color: var(--dt-card);
+    color: var(--dt-accent);
+}
+
+.dt-button:hover {
+    background-color: var(--dt-accent-soft);
+}
+
+.dt-button--primary {
+    background-color: var(--dt-accent);
+    color: #FFFFFF;
+}
+
+.dt-button--primary:hover {
+    background-color: var(--dt-accent-hover);
+}
+
+.dt-button:disabled {
+    opacity: 0.45;
+}
+
+/* Choice cards of the new project modals: picture on top, title and description below */
+.dt-choice-row {
+    flex-direction: row;
+    margin-top: 22px;
+}
+
+.dt-choice {
+    flex-grow: 1;
+    flex-basis: 0;
+    margin: 0 8px;
+    border-radius: 14px;
+    border-width: 2px;
+    border-color: rgba(0, 0, 0, 0);
+    background-color: var(--dt-accent-soft);
+    overflow: hidden;
+    transition-property: border-color, translate;
+    transition-duration: 0.12s;
+}
+
+.dt-choice:hover {
+    border-color: var(--dt-accent);
+    translate: 0 -2px;
+}
+
+.dt-choice--disabled {
+    opacity: 0.55;
+}
+
+.dt-choice--disabled:hover {
+    border-color: rgba(0, 0, 0, 0);
+    translate: 0 0;
+}
+
+.dt-choice__image {
+    height: 220px;
+    -unity-background-scale-mode: scale-and-crop;
+}
+
+.dt-choice__badge {
+    position: absolute;
+    left: 10px;
+    top: 10px;
+    background-color: var(--dt-card);
+    color: var(--dt-accent);
+    border-radius: 12px;
+    padding: 3px 10px;
+    font-size: 12px;
+    -unity-font-style: bold;
+}
+
+.dt-choice__body {
+    padding: 14px 16px 16px 16px;
+}
+
+.dt-choice__title {
+    font-size: 18px;
+    -unity-font-style: bold;
+    color: var(--dt-text);
+    margin: 0;
+    padding: 0;
+}
+
+.dt-choice__text {
+    font-size: 13px;
+    color: var(--dt-text-muted);
+    margin: 3px 0 0 0;
+    padding: 0;
+    white-space: normal;
+}

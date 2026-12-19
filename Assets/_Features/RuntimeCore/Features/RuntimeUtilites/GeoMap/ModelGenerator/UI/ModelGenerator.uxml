@@ -1,0 +1,23 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="project://database/Assets/_Features/Utilities/UI/ToolkitStyles/DigitalTwinUI.uss" />
+    <Style src="project://database/Assets/_Features/RuntimeCore/Features/RuntimeUtilites/GeoMap/ModelGenerator/UI/ModelGenerator.uss" />
+    <!-- Only the buttons and, while selecting, the surface catch the mouse: the map under the rest stays usable -->
+    <ui:VisualElement name="root" class="generator-root" picking-mode="Ignore">
+        <ui:VisualElement name="surface" class="generator-surface dt-hidden" picking-mode="Position">
+            <ui:VisualElement name="selection" class="generator-selection dt-hidden" picking-mode="Ignore">
+                <ui:Label name="selection-label" text="" class="generator-selection__label" picking-mode="Ignore" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+        <ui:VisualElement class="generator-top" picking-mode="Ignore">
+            <ui:Label name="hint" text="" class="generator-hint" picking-mode="Ignore" />
+        </ui:VisualElement>
+        <ui:VisualElement class="generator-bottom" picking-mode="Ignore">
+            <ui:VisualElement class="generator-bar" picking-mode="Ignore">
+                <ui:Button name="back" text="← Zpět" class="dt-button" />
+                <ui:Button name="clear" text="Vymazat výběr" class="dt-button" />
+                <ui:Button name="select" text="Vybrat území" class="dt-button dt-button--primary" />
+                <ui:Button name="generate" text="Generovat 3D model" class="dt-button dt-button--primary" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

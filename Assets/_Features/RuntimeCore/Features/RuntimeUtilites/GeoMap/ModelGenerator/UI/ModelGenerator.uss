@@ -1,0 +1,87 @@
+.generator-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+}
+
+.generator-surface {
+    position: absolute;
+    left: 0;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    cursor: resize-up-left;
+}
+
+.generator-selection {
+    position: absolute;
+    background-color: rgba(91, 63, 181, 0.22);
+    border-width: 2px;
+    border-color: var(--dt-accent);
+    border-radius: 4px;
+}
+
+.generator-selection--invalid {
+    background-color: rgba(200, 40, 60, 0.18);
+    border-color: #C8283C;
+}
+
+.generator-selection__label {
+    position: absolute;
+    left: -2px;
+    bottom: 100%;
+    margin-bottom: 6px;
+    padding: 4px 10px;
+    border-radius: 10px;
+    background-color: var(--dt-accent);
+    color: #FFFFFF;
+    font-size: 13px;
+    -unity-font-style: bold;
+    white-space: nowrap;
+}
+
+.generator-selection--invalid .generator-selection__label {
+    background-color: #C8283C;
+}
+
+.generator-top {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 84px;
+    align-items: center;
+}
+
+.generator-hint {
+    background-color: var(--dt-card);
+    color: var(--dt-text);
+    border-radius: 18px;
+    padding: 8px 18px;
+    font-size: 14px;
+    margin: 0;
+    white-space: normal;
+    max-width: 640px;
+    -unity-text-align: middle-center;
+}
+
+.generator-hint--error {
+    background-color: #C8283C;
+    color: #FFFFFF;
+}
+
+.generator-bottom {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 28px;
+    align-items: center;
+}
+
+.generator-bar {
+    flex-direction: row;
+    padding: 8px;
+    border-radius: 30px;
+    background-color: rgba(255, 255, 255, 0.85);
+}

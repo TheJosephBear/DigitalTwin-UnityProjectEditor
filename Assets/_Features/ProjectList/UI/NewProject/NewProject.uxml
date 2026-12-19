@@ -1,0 +1,54 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="project://database/Assets/_Features/Utilities/UI/ToolkitStyles/DigitalTwinUI.uss" />
+    <Style src="project://database/Assets/_Features/ProjectList/UI/NewProject/NewProject.uss" />
+    <ui:VisualElement name="overlay" class="dt-overlay" picking-mode="Position">
+        <ui:VisualElement name="card" class="dt-card new-project-card">
+
+            <ui:VisualElement name="page-source" class="new-project-page">
+                <ui:Label name="source-title" text="Nový projekt" class="dt-title" />
+                <ui:Label text="Jak chcete vytvořit 3D model?" class="dt-subtitle" />
+                <ui:VisualElement class="dt-choice-row">
+                    <ui:VisualElement name="choice-upload" class="dt-choice">
+                        <ui:VisualElement class="dt-choice__image new-project-image--upload" />
+                        <ui:VisualElement class="dt-choice__body">
+                            <ui:Label text="Nahrát vlastní 3D model" class="dt-choice__title" />
+                            <ui:Label text="Použijte model, který už máte (např. GLB, FBX)." class="dt-choice__text" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="choice-generate" class="dt-choice">
+                        <ui:VisualElement class="dt-choice__image new-project-image--generate" />
+                        <ui:VisualElement class="dt-choice__body">
+                            <ui:Label text="Generovat 3D model" class="dt-choice__title" />
+                            <ui:Label text="Model vznikne z dat o vybraném území." class="dt-choice__text" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement name="page-style" class="new-project-page">
+                <ui:Label text="Generovat 3D model" class="dt-title" />
+                <ui:Label text="Vyberte vzhled výsledného modelu." class="dt-subtitle" />
+                <ui:VisualElement class="dt-choice-row">
+                    <ui:VisualElement name="choice-aerial" class="dt-choice">
+                        <ui:VisualElement class="dt-choice__image new-project-image--aerial" />
+                        <ui:VisualElement class="dt-choice__body">
+                            <ui:Label text="3D model s leteckým snímkem" class="dt-choice__title" />
+                            <ui:Label text="Reálná textura terénu a budov z ortofota." class="dt-choice__text" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                    <ui:VisualElement name="choice-colored" class="dt-choice">
+                        <ui:VisualElement class="dt-choice__image new-project-image--colored" />
+                        <ui:VisualElement class="dt-choice__body">
+                            <ui:Label text="3D model barevný" class="dt-choice__title" />
+                            <ui:Label text="Jednoduché barevné (RGB) plochy a objekty." class="dt-choice__text" />
+                        </ui:VisualElement>
+                    </ui:VisualElement>
+                </ui:VisualElement>
+            </ui:VisualElement>
+
+            <ui:VisualElement class="new-project-footer">
+                <ui:Button name="back" text="← Zpět" class="dt-link" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

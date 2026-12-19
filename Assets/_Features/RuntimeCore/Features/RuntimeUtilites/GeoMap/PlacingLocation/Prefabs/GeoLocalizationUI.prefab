@@ -1133,6 +1133,14 @@ MonoBehaviour:
   Basemapreff: {fileID: 0}
   LockToggleRef: {fileID: 5804360358353683000}
   OpacitySliderRef: {fileID: 60730068846734221}
+  _hiddenWhenGenerating:
+  - {fileID: 3484262012994864244}
+  - {fileID: 3628746869903541401}
+  - {fileID: 5804360358353682998}
+  - {fileID: 3628746869997260006}
+  - {fileID: 1210265448902049788}
+  - {fileID: 5809727582565391653}
+  - {fileID: 1920560689160475234}
 --- !u!1 &3628746869903541401
 GameObject:
   m_ObjectHideFlags: 0
@@ -3607,6 +3615,11 @@ PrefabInstance:
       addedObject: {fileID: 8443544542847520384}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 4bb7c15b807f45c43bd8b7d080fcf79e, type: 3}
+--- !u!1 &5804360358353682998 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 894641893860645206, guid: 4bb7c15b807f45c43bd8b7d080fcf79e, type: 3}
+  m_PrefabInstance: {fileID: 6694410569383467872}
+  m_PrefabAsset: {fileID: 0}
 --- !u!224 &5804360358353682999 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 894641893860645207, guid: 4bb7c15b807f45c43bd8b7d080fcf79e, type: 3}
@@ -3617,7 +3630,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 894641893860645208, guid: 4bb7c15b807f45c43bd8b7d080fcf79e, type: 3}
   m_PrefabInstance: {fileID: 6694410569383467872}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 0}
+  m_GameObject: {fileID: 5804360358353682998}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 50a84f1134d1a47469f7fb589a27a77c, type: 3}
@@ -3783,6 +3796,11 @@ PrefabInstance:
 --- !u!224 &2260041113838799996 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 7604013772110566228, guid: 393b80a1e9bbb6848ae0af8fdb2ac486, type: 3}
+  m_PrefabInstance: {fileID: 8564620912978550568}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &3484262012994864244 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 5080395185075362652, guid: 393b80a1e9bbb6848ae0af8fdb2ac486, type: 3}
   m_PrefabInstance: {fileID: 8564620912978550568}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &7549383617098677140 stripped

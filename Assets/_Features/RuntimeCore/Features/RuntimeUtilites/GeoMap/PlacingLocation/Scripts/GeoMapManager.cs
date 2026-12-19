@@ -139,12 +139,15 @@ public class GeoMapManager : Singleton<GeoMapManager> {
 
     public SerializableGeoMapManager SerializeManager() {
         return new SerializableGeoMapManager {
-            geoData = GeoMapLocalizationManager.Instance.GetPlacementMapData()
+            geoData = GeoMapLocalizationManager.Instance.GetPlacementMapData(),
+            pendingGeneration = GeoMapLocalizationManager.Instance.PendingGeneration ?? ""
         };
     }
 
     public void DeserializeManager(SerializableGeoMapManager serializedData) {
         // Null geoData clears data left over from a previously opened project
         GeoMapLocalizationManager.Instance?.InitializeWithPlacementMapData(serializedData?.geoData);
+        if (GeoMapLocalizationManager.Instance != null)
+            GeoMapLocalizationManager.Instance.PendingGeneration = serializedData?.pendingGeneration;
     }
 }

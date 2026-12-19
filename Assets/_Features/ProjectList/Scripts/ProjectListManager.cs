@@ -10,7 +10,9 @@ using UnityEngine;
 public class ProjectListManager: Singleton<ProjectListManager> {
 
     public GameObject ProjectExportUIReff;
+    public NewProjectUI NewProjectUIPrefab;
     ProjectListUINew _ui;
+    NewProjectUI _newProjectUI;
 
     protected override void Awake() {
         base.Awake();
@@ -65,20 +67,39 @@ public class ProjectListManager: Singleton<ProjectListManager> {
             if (!CheckProjectName(userInput)) return;
 
             string newProjectName = UniqueNameEnsure(userInput.Trim());
-            string id = System.Guid.NewGuid().ToString();
 
-            ServerCommunicationManager.Instance.CreateProject(newProjectName, id, (success, response) => {
-                if (!success) {
-                    // The names are shared by all accounts, so the name can be taken by someone else's project
-                    if (response != null && response.Contains("409"))
-                        PopUp.Instance.ShowPopUpWindow($"Projekt s názvem „{newProjectName}“ už existuje. Zvolte prosím jiný název.");
-                    else
-                        PopUp.Instance.ShowPopUpWindow("Vytvoření projektu selhalo: " + response);
-                }
-
-                OnProjectCreated(id);
+            // Own model, or a generated one: the editor then lets the user pick the area on the map
+            GetNewProjectUI().Ask(newProjectName, source => {
+                if (source == null) return; // Back from the first page
+                GeneratedModelStyle? style = source == NewProjectSource.GenerateAerial ? GeneratedModelStyle.Aerial
+                    : source == NewProjectSource.GenerateColored ? GeneratedModelStyle.Colored : (GeneratedModelStyle?)null;
+                CreateProject(newProjectName, style);
             });
         });
+    }
+
+    /// <param name="generate">The style of the model to generate, null for an own (uploaded) model</param>
+    void CreateProject(string newProjectName, GeneratedModelStyle? generate) {
+        string id = System.Guid.NewGuid().ToString();
+
+        ServerCommunicationManager.Instance.CreateProject(newProjectName, id, (success, response) => {
+            if (!success) {
+                // The names are shared by all accounts, so the name can be taken by someone else's project
+                if (response != null && response.Contains("409"))
+                    PopUp.Instance.ShowPopUpWindow($"Projekt s názvem „{newProjectName}“ už existuje. Zvolte prosím jiný název.");
+                else
+                    PopUp.Instance.ShowPopUpWindow("Vytvoření projektu selhalo: " + response);
+            } else if (generate != null) {
+                ModelGenerationRequest.Set(newProjectName, generate.Value);
+            }
+
+            OnProjectCreated(id);
+        });
+    }
+
+    NewProjectUI GetNewProjectUI() {
+        if (_newProjectUI == null) _newProjectUI = Instantiate(NewProjectUIPrefab);
+        return _newProjectUI;
     }
 
     void OnProjectCreated(string id) {

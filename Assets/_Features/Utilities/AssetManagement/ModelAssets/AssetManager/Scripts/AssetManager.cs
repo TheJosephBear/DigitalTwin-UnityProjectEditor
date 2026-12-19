@@ -343,6 +343,14 @@ public class AssetManager : Singleton<AssetManager> {
     }
 
 
+    /// <summary>
+    /// Downloads a model the server put into the project itself (a generated one) and builds it, like the project's models
+    /// when it opens. Shows its progress on the loading screen. onComplete gets null when it fails.
+    /// </summary>
+    public void DownloadServerAsset(string assetHash, string projectName, string label, System.Action<ModelAsset> onComplete) {
+        DownloadAsset(assetHash, projectName, label, onComplete);
+    }
+
     ModelAsset DownloadAsset(string assetHash, string projectName, string label, System.Action<ModelAsset> onComplete) {
         // already loaded?
         foreach (var asset in _assets) {

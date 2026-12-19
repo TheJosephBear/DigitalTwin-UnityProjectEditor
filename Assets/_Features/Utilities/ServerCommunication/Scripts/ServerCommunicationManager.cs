@@ -276,6 +276,72 @@ public class ServerCommunicationManager : Singleton<ServerCommunicationManager> 
 
     #endregion
 
+    #region Model generator
+
+    // The server generates a model of a map area into the project (ModelGenerator on the server).
+    // Every callback gets the job, or the error the server gave (its code says what went wrong).
+
+    /// <param name="nw">North-west corner as "lat, lon"</param>
+    /// <param name="se">South-east corner as "lat, lon"</param>
+    public void CreateGeneratorJob(string projectName, string nw, string se, string modelName, GeneratedModelStyle style, Action<GeneratorJob, GeneratorError> callback) {
+        Dictionary<string, string> formData = new Dictionary<string, string> {
+            { "project_name", projectName },
+            { "nw", nw },
+            { "se", se },
+            { "name", modelName },
+            { "style", GeneratedModelStyles.Key(style) },
+            { "vehicles", "ne" },
+        };
+        StartCoroutine(GeneratorRequest(UnityWebRequest.Post($"{serverUrl}/generator/jobs", ToForm(formData)), callback));
+    }
+
+    public void GetGeneratorJob(string jobId, Action<GeneratorJob, GeneratorError> callback) {
+        StartCoroutine(GeneratorRequest(UnityWebRequest.Get($"{serverUrl}/generator/jobs/{UnityWebRequest.EscapeURL(jobId)}"), callback));
+    }
+
+    /// <summary>The user's jobs of the project, newest first, to show one still running after the page was reloaded.</summary>
+    public void ListGeneratorJobs(string projectName, Action<GeneratorJobList, GeneratorError> callback) {
+        string url = $"{serverUrl}/generator/jobs?project_name={UnityWebRequest.EscapeURL(projectName)}";
+        StartCoroutine(GeneratorRequest(UnityWebRequest.Get(url), callback));
+    }
+
+    public void CancelGeneratorJob(string jobId, Action<GeneratorJob, GeneratorError> callback) {
+        string url = $"{serverUrl}/generator/jobs/{UnityWebRequest.EscapeURL(jobId)}/cancel";
+        StartCoroutine(GeneratorRequest(UnityWebRequest.Post(url, new WWWForm()), callback));
+    }
+
+    static WWWForm ToForm(Dictionary<string, string> formData) {
+        WWWForm form = new WWWForm();
+        foreach (var field in formData) form.AddField(field.Key, field.Value, System.Text.Encoding.UTF8);
+        return form;
+    }
+
+    IEnumerator GeneratorRequest<T>(UnityWebRequest request, Action<T, GeneratorError> callback) where T : class {
+        using UnityWebRequest www = request;
+        yield return www.SendWebRequest();
+
+        string text = www.downloadHandler != null ? www.downloadHandler.text : null;
+        if (www.result == UnityWebRequest.Result.Success) {
+            T response = null;
+            try { response = JsonUtility.FromJson<T>(text); } catch (Exception e) { Debug.LogWarning($"[Generator] Bad response: {e.Message}"); }
+            if (response != null) callback(response, null);
+            else callback(null, new GeneratorError { code = "BAD_RESPONSE", message = text });
+            yield break;
+        }
+
+        // The server's own error ({message, code}), or a made up one when there is none (no connection, HTML error page)
+        GeneratorError error = null;
+        try { if (!string.IsNullOrEmpty(text)) error = JsonUtility.FromJson<GeneratorError>(text); } catch (Exception) { }
+        if (error == null || string.IsNullOrEmpty(error.code)) {
+            error = new GeneratorError { code = www.responseCode == 0 ? "NO_CONNECTION" : $"HTTP_{www.responseCode}", message = www.error };
+        }
+        error.status = www.responseCode;
+        Debug.LogWarning($"[Generator] {www.method} {www.url}: {www.responseCode} {error.code} {error.message}");
+        callback(null, error);
+    }
+
+    #endregion
+
     #region Private helper functions
 
     IEnumerator PostRequest(string url, Dictionary<string, string> formData, System.Action<bool, string> callback) {

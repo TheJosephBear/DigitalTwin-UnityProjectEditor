@@ -10,13 +10,19 @@ public class GeoLocalizationUI : UIBehaviour {
     public UISwitcher.UISwitcher LockToggleRef;
     public UnityEngine.UI.Slider OpacitySliderRef;
 
+    [Tooltip("Hidden while a model is generated instead of uploaded (upload, placing, lock, opacity, leave): the generator's own bar replaces them")]
+    [SerializeField] GameObject[] _hiddenWhenGenerating;
+
     bool _firstOpen = false;
+    bool _generating = false;
+    bool[] _shownBeforeGenerating;
 
     void Update() {
         // ESC does what the exit button does, unless a popup or file dialog is open (ESC belongs to it then)
         if (!Input.GetKeyDown(KeyCode.Escape)) return;
         if (SimpleFileBrowser.FileBrowser.IsOpen || FindAnyObjectByType<PopUpAreYouSureUI>() != null) return;
         if (LoadingScreenUI.IsVisible) return; // the model is still being prepared
+        if (_generating) return; // the generator's bar has its own "back"
         OnExit();
     }
 
@@ -68,6 +74,24 @@ public class GeoLocalizationUI : UIBehaviour {
 
     public void Initialize(bool firstOpen) {
         _firstOpen = firstOpen;
+    }
+
+    /// <summary>The map with only the search and the zoom, for picking the area of a model to generate.</summary>
+    public void SetGenerateMode(bool generating) {
+        if (_generating == generating) return;
+        _generating = generating;
+        // Each comes back as it was (some are switched on and off by the placing itself)
+        if (generating) _shownBeforeGenerating = new bool[_hiddenWhenGenerating.Length];
+        for (int i = 0; i < _hiddenWhenGenerating.Length; i++) {
+            GameObject go = _hiddenWhenGenerating[i];
+            if (go == null) continue;
+            if (generating) {
+                _shownBeforeGenerating[i] = go.activeSelf;
+                go.SetActive(false);
+            } else {
+                go.SetActive(_shownBeforeGenerating[i]);
+            }
+        }
     }
 
     public void ToggleExitToMenuButtonVisibility(bool toggleOn) {

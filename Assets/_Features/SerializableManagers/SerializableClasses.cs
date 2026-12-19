@@ -5,6 +5,9 @@ using UnityEngine;
 [Serializable]
 public class SerializableGeoMapManager {
     public GeoLocalizationData geoData;
+    // The style of the model the project waits to generate ("colored" / "aerial"), empty when none.
+    // Saved, so leaving while picking the area comes back to the picking.
+    public string pendingGeneration;
 }
 
 [Serializable]

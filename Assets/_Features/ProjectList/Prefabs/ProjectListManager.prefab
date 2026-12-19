@@ -45,3 +45,4 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ProjectExportUIReff: {fileID: 8989916504521922472, guid: 419c68c28c661644eb0654b7e4a6e5eb, type: 3}
+  NewProjectUIPrefab: {fileID: 6675119307809168478, guid: a41dcec7976fa4642bb2b6575d47e585, type: 3}

@@ -1,0 +1,18 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <Style src="project://database/Assets/_Features/Utilities/UI/ToolkitStyles/DigitalTwinUI.uss" />
+    <Style src="project://database/Assets/_Features/Utilities/UI/LoadingScreen/UI/LoadingScreen.uss" />
+    <ui:VisualElement name="overlay" class="dt-overlay" picking-mode="Position">
+        <ui:VisualElement name="card" class="dt-card loading-card">
+            <ui:Label name="title" text="Načítám…" class="dt-title loading-title" />
+            <ui:Label name="subtitle" text="" class="dt-subtitle loading-subtitle" />
+            <ui:VisualElement name="track" class="loading-track">
+                <ui:VisualElement name="fill" class="loading-fill" />
+            </ui:VisualElement>
+            <ui:Label name="percent" text="" class="loading-percent" />
+            <ui:Label name="status" text="" class="loading-status" />
+            <ui:VisualElement name="footer" class="loading-footer">
+                <ui:Button name="cancel" text="Zrušit" class="dt-link" />
+            </ui:VisualElement>
+        </ui:VisualElement>
+    </ui:VisualElement>
+</ui:UXML>

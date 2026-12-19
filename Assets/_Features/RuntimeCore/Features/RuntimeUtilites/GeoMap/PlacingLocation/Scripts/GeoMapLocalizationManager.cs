@@ -11,6 +11,8 @@ public class GeoMapLocalizationManager: Singleton<GeoMapLocalizationManager> {
     /// </summary>
 
     public GameObject GeoLocalizationUIPrefab;
+    [Tooltip("Picking the area of a model generated on the server (ModelGeneratorUI), instead of uploading one")]
+    public GameObject ModelGeneratorUIPrefab;
     public Vector3 MapCenterPosition;
     public float ModelTransparency = 0.8f;
     [HideInInspector]
@@ -42,6 +44,8 @@ public class GeoMapLocalizationManager: Singleton<GeoMapLocalizationManager> {
     readonly List<Material> _previewMaterials = new List<Material>(); // created for the copy, destroyed with it
     GeoLocalizationData _geoData;
     GeoLocalizationUI _UIInstance;
+    ModelGeneratorUI _generatorUI;
+    string _pendingGeneration;
     bool _lastLockToggle = false;
     bool _firstOpen = false; // the new project's first placing: the camera has no view of the model to keep yet
     float _opacity = -1f; // the copy's opacity, ModelTransparency until the slider changes it (kept for the next opening)
@@ -96,7 +100,92 @@ public class GeoMapLocalizationManager: Singleton<GeoMapLocalizationManager> {
         } else {
             GeoMapManager.Instance.ResetVcamHeight();
         }
+
+        if (_firstOpen && !MapManager.Instance.IsBaseMapUploaded()) OpenGeneratorIfWanted();
     }
+
+    #region Generated model
+
+    /// <summary>The style key of the model the project waits to generate (saved with the project), null when none.</summary>
+    public string PendingGeneration {
+        get => _pendingGeneration;
+        set => _pendingGeneration = string.IsNullOrEmpty(value) ? null : value;
+    }
+
+    /// <summary>
+    /// A new project made to generate its model opens the area picking, and so does it when opened again before a model
+    /// was generated. One whose model is still being generated (the page was left or reloaded meanwhile) shows the
+    /// progress, and one whose model got finished meanwhile places it.
+    /// </summary>
+    void OpenGeneratorIfWanted() {
+        string projectName = ProjectManager.Instance.SelectedProject.ProjectName;
+        if (ModelGenerationRequest.Take(projectName, out GeneratedModelStyle style)) {
+            // Saved right away, so the project comes back to the picking if it's left before generating
+            PendingGeneration = GeneratedModelStyles.Key(style);
+            if (MainManagerBase.Instance is EditorManager editorManager) {
+                // Quietly: nothing the user did is being saved
+                ProjectManager.Instance.SaveProject(editorManager.ProjectSerializer.SerializeProject(), saved => {
+                    if (!saved) Debug.LogWarning("The project's choice to generate its model could not be saved");
+                });
+            }
+            OpenGenerator(null, style);
+            return;
+        }
+
+        GeneratedModelStyle? pending = GeneratedModelStyles.Parse(PendingGeneration);
+        ServerCommunicationManager.Instance.ListGeneratorJobs(projectName, (list, error) => {
+            GeneratorJob newest = null;
+            foreach (GeneratorJob job in list?.items ?? new GeneratorJob[0]) {
+                if (newest == null || job.created > newest.created) newest = job;
+            }
+            // Still picking where to put an uploaded model, or the project was left meanwhile: nothing to show then
+            if (_UIInstance == null || !_UIInstance.gameObject.activeSelf || MapManager.Instance.IsBaseMapUploaded()) return;
+            if (newest != null && (newest.IsActive || newest.IsDone)) OpenGenerator(newest, newest.Style);
+            else if (pending != null) OpenGenerator(null, pending.Value); // none running: back to picking the area
+        });
+    }
+
+    void OpenGenerator(GeneratorJob job, GeneratedModelStyle style) {
+        if (_generatorUI == null) {
+            _generatorUI = SceneLoadingManager.Instance.InstantiateObjectInScene(ModelGeneratorUIPrefab).GetComponent<ModelGeneratorUI>();
+        }
+        _UIInstance.SetGenerateMode(true);
+        if (job != null) _generatorUI.Follow(job, _UIInstance.OnExit);
+        else _generatorUI.Open(style, _UIInstance.OnExit);
+    }
+
+    void CloseGenerator() {
+        if (_generatorUI != null) _generatorUI.Close();
+        if (_UIInstance != null) _UIInstance.SetGenerateMode(false);
+        GeoMapManager.Instance.ToggleGeoMapControl(true);
+    }
+
+    /// <summary>
+    /// Makes the generated model the base map, placed by its coordinates without the manual placing.
+    /// Its pivot is the area's center on the terrain, 1 unit is 1 m. Saves the project, the model took minutes to make.
+    /// </summary>
+    public IEnumerator PlaceGeneratedModelCoroutine(ModelAsset model, GeneratorOrigin origin) {
+        CloseGenerator();
+        if (_baseMapCopy != null) {
+            Destroy(_baseMapCopy.gameObject);
+            _baseMapCopy = null;
+            DestroyPreviewMaterials();
+        }
+
+        yield return MapManager.Instance.SetBaseMapModelCoroutine(model);
+        MapVariant baseMap = MapManager.Instance.GetBaseMap();
+        // glTF has north at -Z and importers mirror X: turned around, the model's north is the scene's +Z,
+        // where the sun's azimuth is counted from
+        MapManager.Instance.SetBaseMapPositionAndRotation(baseMap.transform.position, Quaternion.Euler(0f, 180f, 0f));
+        CameraManager.Instance.FrameFreeCamOn(baseMap.gameObject);
+        SetGeoData((float)origin.lat, (float)origin.lon, origin.height_m);
+        GeoMapManager.Instance.ExitGeoLocalization();
+
+        PendingGeneration = null; // has its model now
+        if (MainManagerBase.Instance is EditorManager editorManager) editorManager.SaveProject();
+    }
+
+    #endregion
 
     /// <summary>
     /// Makes the uploaded model the base map and its copy to place, over frames (call it behind the loading screen).
@@ -215,6 +304,7 @@ public class GeoMapLocalizationManager: Singleton<GeoMapLocalizationManager> {
 
     public void Exit() {
         GizmoManager.Instance.HideGizmo();
+        CloseGenerator();
 
         // Leaving without placing puts the pins, views and variants back
         if (_followingCopy) RestoreFollowers();
